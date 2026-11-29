@@ -26,16 +26,19 @@ export const card = (t, { mode, detail, help }, body) => {
         .border_color(t.accent);
     const modeChip = div().px(4).bg(t.accent).text_color(t.accent_foreground).font_bold().child(mode);
     const detailText = detail ? div().text_color(t.accent).font_bold().child(detail) : undefined;
-    const title = h_flex().px(4).gap(6).bg(t.chrome).child(modeChip);
-    const helpText = div().px(4).bg(t.chrome).text_color(t.dim).child(help);
+    const title = h_flex().px(4).gap(6).child(modeChip);
+    const helpText = div().px(4).text_color(t.dim).child(help);
     return v_flex()
         .w_full()
         .flex_none()
         .text_size(12)
         .text_color(t.foreground)
-        .child(h_flex()
+        .child(
+    // Opaque like the TUI's frame row: the terminal must not show around the line.
+    h_flex()
         .h(HEAD)
         .items_center()
+        .bg(t.chrome)
         .child(edge().w(10).border_l_1())
         .child(detailText ? title.child(detailText) : title)
         .child(edge().flex_1())
