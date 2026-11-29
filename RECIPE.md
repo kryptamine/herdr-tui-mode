@@ -13,11 +13,21 @@ Version 1.0.0, built and checked on herdr-app 0.1.18.
 
 ## What you see
 
-Left to right, the layout is `main`'s with three changes:
+Top to bottom: one bar across the window, then the sidebar and the work
+column side by side.
 
-- **Sidebar, 268px.** Brand bar (46px), then the spaces list and the shipped
-  agents list at equal weight, then the footer (69px). The spaces list is this
-  mod's. Each space takes two rows:
+- **Tab bar, 28px.** This mod's, on `chrome`, and it drags the window. Over
+  the sidebar it is empty (at least 78px, under macOS's window buttons),
+  with the sidebar's 1px `border` carried up to the top. Then the shown
+  space's tabs as 20px chips, tmux-style: `1 name`, or the number alone for
+  a tab nobody named (an auto-title's own `1 · <icon>` is dropped), at most
+  220px. The shown tab is bold on `accent`; the rest `muted` on `raised`.
+  A tab whose agent is working, blocked or done ends in `●` in that color;
+  a zoomed one in `Z`. Then a `+` in `dim`. A click shows a tab, a
+  double-click renames it, a drag onto another moves it there. Settled tabs
+  are left out.
+- **Sidebar, 268px.** The spaces list and the shipped agents list at equal
+  weight, then the footer (69px). The spaces list is this mod's. Each space takes two rows:
   - Row 1, 18px: the space's number at 11px in `dim`, as tmux numbers
     windows (the shown space's inverted in `accent`), a 14px state icon, the
     space name (bold `accent` when it is shown), the branch in `muted` at
@@ -38,12 +48,12 @@ Left to right, the layout is `main`'s with three changes:
   cursor is `selected`. Rows drag to reorder within a machine, and a right
   click opens the shipped space menu.
 
-- **Work column.** Tabs (42px), the pane area with no gaps and no radius, the
-  files/changes stack (368px), and the status bar (28px). Panes are framed
+- **Work column.** The pane area with no gaps and no radius, and the status
+  bar (28px). No files or changes panel. Panes are framed
   only when a tab is split (`lone: false`): 1px `border`, `accent` on the
   focused one, with the `pane` header.
 - **Overlay.** A frameless popup whose card spans the terminals, from the
-  sidebar's edge to the files panel's (or the window's), and sits on the
+  sidebar's edge to the window's, and sits on the
   status bar, as nvim's which-key does. The card is a box-drawing frame, `┌─ MODE ─── help ─┐`, in 1px
   `accent` lines on `chrome`: the mode inverted in `accent` (`PREFIX`,
   `RESIZE`, `COPY`), `ctrl-b` bold beside `PREFIX`, and the help in `dim`
@@ -100,21 +110,27 @@ Left to right, the layout is `main`'s with three changes:
 
 ## Built from
 
-- `mods/tui/`, one mod with two roles picked by props. `{overlay}` is the
-  `mod.open:tui` popup, and `{view: "spaces"}` is the sidebar list.
+- `mods/tui/`, one mod with three roles picked by props. `{overlay}` is the
+  `mod.open:tui` popup, `{view: "spaces"}` the sidebar list and
+  `{view: "tabs"}` the tab bar.
   `mod.json` sets `place: "none"`, `focusable: true`, the popup (`at: "top"`,
   as wide and up to as tall as the window), and a palette entry "TUI prefix
   (ctrl-b)".
-- `layouts/tui.json`: a clone of `main` (0.1.18) whose spaces block is
-  `{mod: "tui", props: {view: "spaces"}}`. Its theme is
+- `layouts/tui.json`: started as a clone of `main` (0.1.18). A column: the
+  `tabs` block (`{mod: "tui", props: {view: "tabs"}}`, 28px, `window_drag`)
+  over a row of `sidebar` and the work column. The sidebar has no brand bar,
+  and its spaces block is `{mod: "tui", props: {view: "spaces"}}`; the work
+  column is the `main` block and the status bar, with no files/changes
+  panel. `titlebar: "none"`, `traffic_lights [12, 8]`. Its theme is
   `gruber-darker-renaissance`, with 1px `border` dividers and
-  `terminal_padding [4, 6]`. Shipped mods it uses: `workspace-chrome`,
-  `agents`, `tabs`, `pane`, `files`, `changes`, `workspace-status`, and from
-  keys `picker` and `worktree`.
+  `terminal_padding [4, 6]`. Shipped mods it uses: `workspace-chrome` (the
+  footer), `agents`, `pane`, `workspace-status`, and from keys `picker` and
+  `worktree`.
 - `themes/gruber-darker-renaissance.json`: the theme the layout names.
 - `keys.json`: `"ctrl-b": "mod.open:tui"` in `layout:tui`, so other
   layouts leave ctrl-b to the shell.
-- Herdr calls: `spaces`, `panes`, `agents`, `machines`, `focused`, `run`
+- Herdr calls: `spaces`, `panes`, `agents`, `machines`, `focused`, `layout`,
+  `window`, `run`
   (`tab.*`, `pane.*`, `space.*`, `layout.toggle`, `terminal.select`,
   `terminal.adjust_selection`, `terminal.copy`, `terminal.clear_selection`,
   `agent.focus`, `agent.select`), `openOverlay`, `closeOverlay`, `notify`,
@@ -162,6 +178,8 @@ Left to right, the layout is `main`'s with three changes:
 - Each space shows its branch. A repo with an uncommitted file shows `●1`, and
   a running agent spins in its space's row.
 - `ctrl-b w`, then `j`, Enter, shows the next space.
+- The window has one 28px bar on top, with the shown space's tabs in it, and
+  no files or changes panel. Dragging tab 2 onto tab 1 swaps them.
 - With another layout shown, `ctrl-b` in a shell moves the cursor back.
 - `ctrl-b alt-g` opens lazygit over the window; `q` in it closes the dialog.
 - A click on a machine's rule folds its spaces; another unfolds them.

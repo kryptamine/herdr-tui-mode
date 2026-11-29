@@ -1,10 +1,12 @@
 // The herdr TUI, in the app: one mod, two roles chosen by props.
 //   props().overlay       → the ctrl-b keyboard overlay (prefix, resize, copy modes)
 //   props().view "spaces" → the TUI-style spaces sidebar
+//   props().view "tabs"   → the tab bar
 
 import { props } from 'herdr';
 import { div, View, type AsyncContext, type Context, type Element } from 'gpui-kit';
 
+import { Tabs } from './tabs.ts';
 import { Overlay } from './overlay.ts';
 import { Sidebar } from './sidebar.ts';
 
@@ -28,6 +30,10 @@ const pick = (p: RoleProps): Role | undefined => {
     return new Sidebar();
   }
 
+  if (p.view === 'tabs') {
+    return new Tabs();
+  }
+
   return undefined;
 };
 
@@ -42,7 +48,7 @@ export default class Tui extends View {
   render(cx: Context): Element | string {
     return this.role
       ? this.role.render(cx)
-      : div().child('tui: give props { view: "spaces" } or open it with mod.open');
+      : div().child('tui: give props { view: "spaces" | "tabs" } or open it with mod.open');
   }
 
   override close(): void {
