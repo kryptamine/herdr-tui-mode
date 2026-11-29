@@ -10,6 +10,8 @@ import { keyName, spaceTopic, worstStatus } from "./logic.js";
 // A repository nobody's terminal touched is still read this often (ms).
 const FALLBACK = 60_000;
 const AT_ONCE = 6;
+// A new space waits this long for its git before it is listed anyway (ms).
+const NEW_SPACE_WAIT = 1500;
 const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const ICON = {
     blocked: '',
@@ -40,6 +42,8 @@ export class Sidebar {
     handle;
     // The space under the keyboard cursor while navigating.
     cursor;
+    // The cursor the list was last scrolled to, so a mouse scroll isn't undone.
+    revealed;
     navigate(cx) {
         const sp = spaces();
         this.cursor = (sp.find((s) => s.active) ?? sp[0])?.id;
@@ -127,17 +131,31 @@ export class Sidebar {
     checkNew(cx) {
         const now = Date.now();
         const sp = spaces();
-        for (const s of sp) {
-            if (!this.shown.has(s.id) && !this.born.has(s.id)) {
-                this.born.set(s.id, now);
-            }
-        }
-        const due = this.due(now, sp, panes());
+        const ps = panes();
+        const due = this.due(now, sp, ps);
         if (due.size > 0) {
             this.refreshGit(due, cx);
         }
-        if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) {
-            cx.notify();
+        this.reorder(sp, this.nest(sp, ps));
+        if (sp.every((s) => this.shown.has(s.id))) {
+            return;
+        }
+        this.admit(now, sp, ps);
+        cx.notify();
+    }
+    // A new space is listed once its git is read, so it lands nested at once.
+    admit(now, sp, ps) {
+        for (const w of sp) {
+            if (this.shown.has(w.id)) {
+                continue;
+            }
+            const born = this.born.get(w.id) ?? now;
+            this.born.set(w.id, born);
+            if (!this.git.has(where(w, ps)) && now - born <= NEW_SPACE_WAIT) {
+                continue;
+            }
+            this.shown.add(w.id);
+            this.born.delete(w.id);
         }
     }
     forget(keys) {
@@ -389,22 +407,7 @@ export class Sidebar {
         };
     }
     ordered() {
-        const sp = spaces();
-        const ps = panes();
-        const now = Date.now();
-        for (const w of sp) {
-            if (this.shown.has(w.id)) {
-                continue;
-            }
-            const born = this.born.get(w.id) ?? now;
-            this.born.set(w.id, born);
-            if (this.git.has(where(w, ps)) || now - born > 1500) {
-                this.shown.add(w.id);
-            }
-        }
-        const out = this.nest(sp, ps);
-        this.reorder(sp, out);
-        return out
+        return this.nest(spaces(), panes())
             .filter((r) => this.shown.has(r.w.id))
             .map((r, k) => ({
             ...r,
@@ -495,6 +498,18 @@ export class Sidebar {
             .text_color(t.foreground)
             .child(topic ?? '')));
     }
+    // Keeps the keyboard cursor's row on screen, once per move of it.
+    reveal(entries) {
+        const { cursor } = this;
+        if (cursor === this.revealed) {
+            return;
+        }
+        this.revealed = cursor;
+        const index = entries.findIndex((e) => 'row' in e && e.row.w.id === cursor);
+        if (index !== -1) {
+            this.scroll.scroll_to_item(index);
+        }
+    }
     // While a row is dragged over another one: a line where it would land.
     dropLine(el, w, i, t) {
         if (this.pressed === undefined || this.over !== w.id || this.pressed === w.id) {
@@ -565,26 +580,12 @@ export class Sidebar {
         const ag = agents();
         const ps = panes();
         const remote = [...new Set(rows.map((r) => r.w.machine).filter((m) => m !== null))].toSorted((a, b) => a.localeCompare(b));
-        const groups = [null, ...remote];
-        const children = groups.flatMap((m) => {
-            const mine = rows.filter((r) => r.w.machine === m);
-            const head = remote.length > 0
-                ? [
-                    h_flex()
-                        .id(`tui-machine-${m ?? 'local'}`)
-                        .h(20)
-                        .px(6)
-                        .items_center()
-                        .text_size(11)
-                        .gap(6)
-                        .text_color(t.dim)
-                        .child('──')
-                        .child(m ?? 'local')
-                        .child(div().flex_1().h(1).bg(t.border)),
-                ]
-                : [];
-            return [...head, ...mine.map((r) => this.row(r, t, ag, ps))];
-        });
+        const entries = [null, ...remote].flatMap((m) => [
+            ...(remote.length > 0 ? [{ head: m }] : []),
+            ...rows.filter((r) => r.w.machine === m).map((row) => ({ row })),
+        ]);
+        this.reveal(entries);
+        const children = entries.map((e) => 'row' in e ? this.row(e.row, t, ag, ps) : machineRule(e.head, t));
         const focusedNow = this.handle?.is_focused() ?? false;
         this.drawnFocused = focusedNow;
         return v_flex()
@@ -629,6 +630,18 @@ export class Sidebar {
             .children(children));
     }
 }
+// With remote machines, each machine's rows sit under a `── name ───` rule.
+const machineRule = (m, t) => h_flex()
+    .id(`tui-machine-${m ?? 'local'}`)
+    .h(20)
+    .px(6)
+    .items_center()
+    .text_size(11)
+    .gap(6)
+    .text_color(t.dim)
+    .child('──')
+    .child(m ?? 'local')
+    .child(div().flex_1().h(1).bg(t.border));
 const stateIcon = (status, t) => {
     const cell = div()
         .w(14)
