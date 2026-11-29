@@ -1006,11 +1006,21 @@ export const findNode = (node: LayoutNode, id: string): LayoutNode | undefined =
 // macOS draws its window buttons over the bar's left end: keep this clear.
 export const TRAFFIC_LIGHTS = 78;
 
-// Where the tabs start: past the sidebar when it shows, never under the
+const parentOf = (node: LayoutNode, id: string): LayoutNode | undefined =>
+  node.children?.some((c) => c.id === id)
+    ? node
+    : (node.children ?? [])
+        .values()
+        .reduce<LayoutNode | undefined>((hit, c) => hit ?? parentOf(c, id), undefined);
+
+// Where the tabs start: where the terminals do, past the sidebar and the
+// divider after it, so the bar's border lands on that divider. Never under the
 // window buttons.
 export const barLead = (root: LayoutNode | null, lights: boolean): number => {
   const sidebar = root ? findNode(root, 'sidebar') : undefined;
-  const width = sidebar && !sidebar.hidden ? (sidebar.size?.px ?? 0) : 0;
+  const row = root ? parentOf(root, 'sidebar') : undefined;
+  const line = (row?.divider?.width ?? 0) + (row?.gap ?? 0);
+  const width = sidebar && !sidebar.hidden ? (sidebar.size?.px ?? 0) + line : 0;
   return Math.max(width, lights ? TRAFFIC_LIGHTS : 0);
 };
 

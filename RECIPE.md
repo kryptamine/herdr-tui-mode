@@ -19,7 +19,7 @@ column side by side.
 - **Tab bar, 44px.** This mod's, on `chrome` over a 1px `border` line, and
   it drags the window. Over the sidebar it is empty (at least 78px, under
   macOS's window buttons), with the sidebar's 1px `border` carried up to the
-  top. Then the shown space's tabs as 32px chips with 8px corners, 6px
+  top on the same pixel. Then the shown space's tabs as 32px chips with 8px corners, 6px
   apart: the number at 12.5px bold, then the name at 14px. An auto-title's own
   `1 · ` is dropped and its icon drawn before the name, in `dim` (`accent`
   on the shown tab), in a Nerd Font: the app's font if it is one, else one
