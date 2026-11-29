@@ -4,21 +4,16 @@
 // worktrees, Esc goes back.
 import { h_flex, ScrollHandle, v_flex } from 'gpui-base';
 import { div, } from 'gpui-kit';
-import { agents, checking, focused, machines, nextCommand, openOverlay, panes, run, spaces, watchFolder, window, } from 'herdr';
+import { agents, checking, focused, machines, nextCommand, openOverlay, panes, run, settings, spaces, watchFolder, window, } from 'herdr';
 import { colors } from "./colors.js";
 import { check, parseWhere, where } from "./git.js";
-import { keyName, machineKey, spaceTopic, unfolded, worstStatus, } from "./logic.js";
+import { branchRow, gutter, stateIcon, topicRow } from "./sidebar-row.js";
+import { keyName, machineKey, sidebarSizes, spaceLabel, spaceTopic, unfolded, worstStatus, } from "./logic.js";
 // A repository nobody's terminal touched is still read this often (ms).
 const FALLBACK = 60_000;
 const AT_ONCE = 6;
 // A new space waits this long for its git before it is listed anyway (ms).
 const NEW_SPACE_WAIT = 1500;
-const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-const ICON = {
-    blocked: '',
-    done: '',
-    idle: '○',
-};
 const localRepo = (repo) => JSON.stringify([null, repo]);
 // Folds outlive the app in the mod's storage, which may be missing or refuse.
 const loadFolds = (key) => {
@@ -473,22 +468,23 @@ export class Sidebar {
         }));
     }
     // ---- drawing ----
-    row({ w, i, n, g, tree }, t, ag, ps, kids) {
+    row({ w, i, n, g, tree }, t, z, ag, ps, kids) {
         // A folded main checkout stands for its worktrees too.
         const folded = g !== null && kids.length > 0 && this.foldedRepos.has(g.repo);
         const ids = new Set([w.id, ...(folded ? kids.map((k) => k.w.id) : [])]);
         const status = worstStatus(ag.filter((a) => ids.has(a.space)).map((a) => a.status));
         const topic = spaceTopic(w, ps);
         const nav = this.cursor === w.id && (this.handle?.is_focused() ?? false);
-        const branch = g?.branch ?? '';
-        return v_flex()
+        const meta = g && branchRow(g, t, z);
+        return h_flex()
             .relative()
             .id(`tui-space-${w.id}`)
             .flex_none()
+            .items_start()
+            .gap(6)
             .py(3)
             .pl(6)
             .pr(8)
-            .gap(1)
             .border_l_2()
             .border_color(w.active ? t.accent : t.chrome)
             .when(w.active, (el) => el.bg(t.raised))
@@ -525,51 +521,39 @@ export class Sidebar {
                 },
             });
         })
-            .child(h_flex()
-            .h(18)
-            .gap(6)
+            .child(gutter(n, w.active, status, tree, t, z))
+            .child(v_flex()
+            .flex_1()
+            .min_w(0)
+            .gap(1)
+            .child(this.nameLine(w, g, kids, t, z))
+            .map((el) => (meta ? el.child(meta) : el))
+            .map((el) => (topic ? el.child(topicRow(topic, t, z)) : el)));
+    }
+    // The name, with the fold toggle of a repository that has worktrees.
+    nameLine(w, g, kids, t, z) {
+        return h_flex()
+            .h(z.line)
             .items_center()
-            .child(number(n, w.active, t))
-            .child(stateIcon(status, t))
-            .when(tree, (el) => el.child(div()
-            .flex_none()
-            .text_color(t.dim)
-            .child(tree ?? '')))
-            .child(div()
-            .flex_initial()
-            .min_w(40)
-            .truncate()
-            .text_color(w.active ? t.accent : t.foreground)
-            .when(w.active, (el) => el.font_bold())
-            .child(w.name))
             .child(div()
             .flex_1()
             .min_w(0)
             .truncate()
-            .text_size(11.5)
-            .text_color(t.muted)
-            .child(branch ? ` ${branch}` : ''))
-            .when(g, (el) => (g ? el.child(gitStatus(g, t)) : el))
-            .when(g !== null && kids.length > 0, (el) => el.child(this.foldToggle(w, g?.repo ?? '', kids, t))))
-            .when(topic, (el) => el.child(div()
-            .pl(tree ? 60 : 40)
-            .h(16)
-            .truncate()
-            .text_size(12)
-            .font_bold()
-            .text_color(t.foreground)
-            .child(topic ?? '')));
+            .text_color(w.active ? t.accent : t.foreground)
+            .when(w.active, (el) => el.font_bold())
+            .child(spaceLabel(w.name)))
+            .when(g !== null && kids.length > 0, (el) => el.child(this.foldToggle(w, g?.repo ?? '', kids, t, z)));
     }
     // ▾ over a repository's worktrees; folded, ▸ and how many, in accent when
     // the shown space is among them.
-    foldToggle(w, repo, kids, t) {
+    foldToggle(w, repo, kids, t, z) {
         const folded = this.foldedRepos.has(repo);
         const hidesShown = folded && kids.some((k) => k.w.active);
         return div()
             .id(`tui-fold-${w.id}`)
             .flex_none()
             .px(3)
-            .text_size(11)
+            .text_size(z.small)
             .text_color(hidesShown ? t.accent : t.dim)
             .hover((s) => s.text_color(t.accent))
             .on_mouse_down('left', (_e, cx) => {
@@ -581,7 +565,7 @@ export class Sidebar {
     }
     // `── name ───`, clickable to fold the machine's spaces. A machine that
     // can't be reached says so; a folded one shows its worst agent and count.
-    machineRule(m, listed, ag, t) {
+    machineRule(m, listed, ag, t, z) {
         const key = machineKey(m);
         const folded = this.foldedMachines.has(key);
         const mine = listed.filter((r) => r.w.machine === m);
@@ -590,10 +574,10 @@ export class Sidebar {
         const layout = m === null ? 'ready' : machines().find((x) => x.name === m)?.layout;
         return h_flex()
             .id(`tui-machine-${m ?? 'local'}`)
-            .h(20)
+            .h(z.line)
             .px(6)
             .items_center()
-            .text_size(11)
+            .text_size(z.small)
             .gap(6)
             .text_color(t.dim)
             .hover((s) => s.bg(t.hover))
@@ -608,7 +592,7 @@ export class Sidebar {
             .when(layout === 'loading', (el) => el.child(div().text_color(t.working).child('◐')))
             .when(layout === 'unavailable', (el) => el.child(div().text_color(t.blocked).child('unreachable')))
             .child(div().flex_1().h(1).bg(t.border))
-            .when(folded, (el) => el.child(stateIcon(status, t)).child(div().child(String(mine.length))));
+            .when(folded, (el) => el.child(stateIcon(status, t, z)).child(div().child(String(mine.length))));
     }
     // Keeps the keyboard cursor's row on screen, once per move of it.
     reveal(entries) {
@@ -694,6 +678,7 @@ export class Sidebar {
     }
     render() {
         const t = colors();
+        const z = sidebarSizes(settings().font_size);
         const listed = this.nest(spaces(), panes()).filter((r) => this.shown.has(r.w.id));
         const kidsOf = Map.groupBy(listed.filter((r) => r.under !== undefined), (r) => r.under ?? '');
         this.parents = new Set(kidsOf.keys());
@@ -709,8 +694,8 @@ export class Sidebar {
         this.reveal(entries);
         const kids = (r) => r.g && r.under === undefined ? (kidsOf.get(r.g.repo) ?? []) : [];
         const children = entries.map((e) => 'row' in e
-            ? this.row(e.row, t, ag, ps, kids(e.row))
-            : this.machineRule(e.head, listed, ag, t));
+            ? this.row(e.row, t, z, ag, ps, kids(e.row))
+            : this.machineRule(e.head, listed, ag, t, z));
         const focusedNow = this.handle?.is_focused() ?? false;
         this.drawnFocused = focusedNow;
         return v_flex()
@@ -722,18 +707,16 @@ export class Sidebar {
             .size_full()
             .min_h(0)
             .bg(t.chrome)
-            .text_size(13)
+            .text_size(z.name)
             .child(h_flex()
-            .h(26)
-            .pl(8)
+            .h(z.header)
+            .pl(16)
             .pr(6)
             .items_center()
             .justify_between()
-            .text_size(11)
+            .text_size(z.small)
             .text_color(t.dim)
-            .border_b_1()
-            .border_color(t.border)
-            .child(focusedNow ? div().text_color(t.accent).child('SPACES  j/k ⏎ esc') : 'SPACES')
+            .child(focusedNow ? div().text_color(t.accent).child('Spaces  j/k ⏎ esc') : 'Spaces')
             .child(div()
             .id('tui-space-new')
             .px(5)
@@ -755,41 +738,3 @@ export class Sidebar {
             .children(children));
     }
 }
-const stateIcon = (status, t) => {
-    const cell = div()
-        .w(14)
-        .flex_none()
-        .text_color(status ? t[status] : t.dim);
-    if (status === 'working') {
-        return cell.frames(SPIN, 90);
-    }
-    return cell.child(status ? ICON[status] : '·');
-};
-// The space's place in the list, as tmux numbers windows; the shown one inverted.
-const number = (n, active, t) => div()
-    .w(14)
-    .flex_none()
-    .text_size(11)
-    .text_center()
-    .when(active, (el) => el.bg(t.accent).text_color(t.accent_foreground).font_bold())
-    .when(!active, (el) => el.text_color(t.dim))
-    .child(String(n));
-// Ahead, behind and dirty, the ones that aren't zero, in brackets.
-const gitStatus = (g, t) => {
-    const counts = [
-        [g.ahead, '↑', t.done],
-        [g.behind, '↓', t.blocked],
-        [g.dirty, '●', t.working],
-    ];
-    const shown = counts.filter(([n]) => n > 0);
-    return h_flex()
-        .flex_none()
-        .gap(4)
-        .text_size(11.5)
-        .when(shown.length > 0, (el) => el
-        .child(div().text_color(t.dim).child('['))
-        .children(shown.map(([n, sign, color]) => div()
-        .text_color(color)
-        .child(`${sign}${String(n)}`)))
-        .child(div().text_color(t.dim).child(']')));
-};

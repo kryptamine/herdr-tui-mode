@@ -10,6 +10,7 @@ src/tui/           the mod's source, in TypeScript
   sync.ts          draws copy mode's state as the terminal selection
   actions.ts       prefix keys that are more than one command
   sidebar.ts       spaces sidebar; git.ts reads each space's repository
+  sidebar-row.ts   the stateless parts of a space's row
   logic.ts         pure logic: keymaps, motions, search, topics
   test/            node:test, for logic.ts
 mods/tui/          what the app loads: mod.json and the compiled JS (committed)
@@ -58,9 +59,10 @@ takes changes only through one.
 `RECIPE.md`, in a Herdr window of its own: its
 own app home, herdr-core session and `HOME` under `/tmp/herdr-demo`, so none of
 your spaces or paths show, and nothing of yours changes. `demo/setup.sh` makes
-the sample repos the sidebar shows. The keys are played through the mod's own
-overlay by `demo/driver.ts`, and the frames are `herdr-app shot`s, so the window
-can stay in the background. Needs `ffmpeg`.
+the sample repos the sidebar shows, and `demo/agent.sh` plays the agents. The
+keys are played through the mod's own overlay by `demo/driver.ts`, and the
+frames are `herdr-app shot`s, so the window can stay in the background. Needs
+`ffmpeg`.
 
 ## Release
 

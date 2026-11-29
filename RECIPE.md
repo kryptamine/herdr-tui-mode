@@ -34,16 +34,22 @@ column side by side.
   A click shows a tab, a double-click renames it, a drag onto another moves
   it there (the target is framed in `accent`). Settled tabs are left out.
 - **Sidebar, 268px.** The spaces list and the shipped agents list at equal
-  weight, then the footer (69px). The spaces list is this mod's. Each space takes two rows:
-  - Row 1, 18px: the space's number at 11px in `dim`, as tmux numbers
-    windows (the shown space's inverted in `accent`), a 14px state icon, the
-    space name (bold `accent` when it is shown), the branch in `muted` at
-    11.5px, and git counts in `dim` brackets: `[↑n ↓n ●n]`, `↑n` in `done`,
-    `↓n` in `blocked`, `●n` dirty files in `working`.
-  - Row 2, 16px: the topic, 12px bold.
+  weight, then the footer (69px). The spaces list is this mod's,
+  headed `Spaces` at 12px in `dim` and 16px in, as the agents list is. A space
+  named `~` shows as `home`. Its sizes below are at a 15px terminal font
+  and scale with `font_size`, within 0.8–1.6x. Each space takes up to three
+  rows:
+  - Row 1, 22px: the space's number at 12px in `dim`, as tmux numbers
+    windows (the shown space's bold in `accent`), a 16px state icon, and the
+    space name at 14.5px (bold `accent` when it is shown), which takes the
+    rest of the width.
+  - Row 2, 18px, under the name: the branch in `muted` at 12.5px, then git
+    counts in `dim` brackets: `[↑n ↓n ●n]`, `↑n` in `done`, `↓n` in
+    `blocked`, `●n` dirty files in `working`. Left out outside a repo.
+  - Row 3, 19px: the topic, 13px bold.
 
-  With remote machines, each machine is headed by a 20px `── name ────` rule
-  at 11px in `dim`, the line in `border` to the right edge. A machine still
+  With remote machines, each machine is headed by a 22px `── name ────` rule
+  at 12px in `dim`, the line in `border` to the right edge. A machine still
   connecting shows `◐` in `working`, one that can't be reached `unreachable`
   in `blocked`; its git isn't read until it is back. A click on the rule
   folds the machine to `─▸ name ──── <state icon> <count>`: its worst agent
@@ -75,12 +81,14 @@ column side by side.
 
 ## How it behaves
 
-- **State icon:** the worst agent status in the space. Blocked and done are drawn in their theme color. Working is a braille spinner at 90ms in
-  `working`. Idle is `○`, and a space with no agent shows `·` in `dim`.
+- **State icon:** the worst agent status in the space. Blocked is `!` and done `●`, each in its theme color. Working is a braille spinner at 90ms in
+  `working`. Idle is `○`, and a space with no agent leaves the icon blank.
 - **Topic:** taken from the names of the space's agent panes, which
-  herdr-auto-title sets to `3 · <icon> repo › topic`. The text after the last
-  `›` is used, active tab first. Without an agent, it comes from an active
-  tab named `repo › topic`; otherwise row 2 is left out.
+  herdr-auto-title sets to `3 · <icon> repo › topic`, else from the name of a
+  tab an agent runs in (`1 · <icon> topic`), active tab first. The text after
+  the last `›` is used; a tab still named after its space gives none. Without
+  an agent, it comes from an active tab named `repo › topic`; otherwise row 3
+  is left out.
 - **Prefix (`ctrl-b`, then one key):**
   - Tabs: `c` new, `n`/`p` next/previous, `1-9` select, `T` rename, `X` close.
   - Panes: `v` splits right, `-` splits down. `h j k l` focus, `H J K L` swap.

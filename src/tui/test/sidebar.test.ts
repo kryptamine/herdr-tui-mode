@@ -7,6 +7,8 @@ import {
   unfolded,
   topicFromName,
   spaceTopic,
+  spaceLabel,
+  sidebarSizes,
   type TopicPane,
   type TopicSpace,
 } from '../logic.ts';
@@ -122,4 +124,53 @@ test('a folded machine hides all its rows; a folded repo only its worktrees', ()
   assert.deepEqual(ids([], []), ['a', 'a-wt', 'b', 'b-wt']);
   assert.deepEqual(ids(['box'], []), ['a', 'a-wt']);
   assert.deepEqual(ids([machineKey(null)], ['repo-b']), ['b']);
+});
+
+// A lone `~` looked like an empty row.
+test('space label names the home folder', () => {
+  assert.equal(spaceLabel('~'), 'home');
+  assert.equal(spaceLabel('~/src'), '~/src');
+  assert.equal(spaceLabel('eris'), 'eris');
+});
+
+// The sizes were set at a 15px terminal font: there they must not move.
+test('sidebar sizes follow the terminal font', () => {
+  assert.equal(sidebarSizes(15).name, 14.5);
+  assert.equal(sidebarSizes(18).name, 17.5);
+  assert.equal(sidebarSizes(18).line, 26.5);
+  assert.equal(sidebarSizes(undefined).name, 14.5);
+  assert.equal(sidebarSizes(40).name, 23);
+});
+
+const agentTab = (name: string): TopicSpace => ({
+  name: 'herdr-tui-mode',
+  tabs: [
+    {
+      id: 'a',
+      name,
+      named: true,
+      active: true,
+    },
+  ],
+});
+
+const working: TopicPane = {
+  tab: 'a',
+  status: 'working',
+  name: null,
+};
+
+// auto-title may name an agent's tab after its topic alone, with no "repo ›".
+test("space topic takes an agent tab's name, unless it is the space's", () => {
+  assert.equal(spaceTopic(agentTab('1 ·  Sidebar font size'), [working]), 'Sidebar font size');
+  assert.equal(spaceTopic(agentTab('3 ·  herdr-tui-mode'), [working]), undefined);
+  assert.equal(
+    spaceTopic(agentTab('1 ·  Sidebar font size'), [
+      {
+        ...working,
+        status: null,
+      },
+    ]),
+    undefined,
+  );
 });

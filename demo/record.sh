@@ -64,15 +64,37 @@ do_ layout.switch --name tui >/dev/null
 # api first and shown; the others after it, in the background.
 api=$(do_ space.new --folder "$HOME/work/api")
 web=$(do_ space.new --folder "$HOME/work/web" --focus false)
-do_ space.new --folder "$HOME/work/infra" --focus false >/dev/null
-do_ space.new --folder "$HOME/work/docs" --focus false >/dev/null
+infra=$(do_ space.new --folder "$HOME/work/infra" --focus false)
+docs=$(do_ space.new --folder "$HOME/work/docs" --focus false)
 # Tab names as herdr-auto-title writes them: place, Nerd Font icon, repo › topic.
 shell=$(printf '\xef\x84\xa0') # U+F120, its shell icon
 logs=$(printf '\xef\x80\xad')  # U+F02D
 do_ tab.rename --id "$(json o.tab <<<"$api")" --name "1 · $shell api › retry declined cards" >/dev/null
-do_ tab.rename --id "$(json o.tab <<<"$web")" --name "1 · $shell web › checkout flow" >/dev/null
+# The agents: one at work, one waiting on a person, one done. auto-title names
+# an agent's tab after its topic alone, with its agent icon: the sidebar's topic.
+robot=$(printf '\xef\x92\xbe') # U+F4BE
+agent() {
+  do_ tab.rename --id "$(json o.tab <<<"$1")" --name "1 · $robot $3" >/dev/null
+  hc send "$(json o.terminal <<<"$1")" "$repo/demo/agent.sh $2" >/dev/null
+}
+agent "$infra" blocked 'staging db upgrade'
+agent "$docs" 'done' 'broken links'
 do_ tab.new --space "$(json o.space <<<"$api")" --folder "$HOME/work/api" --name "2 · $logs api › logs" --focus false >/dev/null
 hc send "$(json o.terminal <<<"$api")" 'clear; cat .test-run.txt' >/dev/null
+# Their toasts would cover the take: it starts once both agents have said
+# blocked and done and the toasts are gone, and the agent at work starts with
+# it, to be mid-task when the tour shows it.
+state() { hc get "$(json o.terminal <<<"$1")" | json 'o.status?.state'; }
+for _ in $(seq 60); do
+  [[ $(state "$infra") == blocked && $(state "$docs") == "done" ]] && break
+  sleep 0.5
+done
+sleep 1
+for _ in $(seq 60); do
+  [[ $(herdr-app status | json 'o.overlays.includes("toast")') == false ]] && break
+  sleep 0.5
+done
+agent "$web" working 'checkout flow'
 sleep 2
 
 # One step of the take: ctrl-b, then the keys, with @ms pauses between them.
@@ -116,6 +138,9 @@ step '@600 [ @900 / @250 F @200 A @200 I @200 L @500 enter @900 V @500 j @350 j 
 sleep 2.4
 step '@1500 escape'
 sleep 0.8
+# alt-3 jumps to the third agent in the agents list: web's, at work.
+step '@800 alt-3'
+sleep 5
 
 kill "$shooter"
 shooter=

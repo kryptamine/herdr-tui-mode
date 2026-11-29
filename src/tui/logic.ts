@@ -875,6 +875,7 @@ export type TopicTab = {
   active: boolean;
 };
 export type TopicSpace = {
+  name?: string;
   tabs?: readonly TopicTab[];
 };
 export type TopicPane = {
@@ -883,14 +884,22 @@ export type TopicPane = {
   name: string | null;
 };
 
-// A space's $topic: its agent panes' names (auto-title names them after the
-// agent's topic), active tab first; else the active tab's "repo › topic".
+// A space's $topic, active tab first: an agent pane's name, else the name of
+// a tab an agent runs in (auto-title names either after the agent's topic);
+// else the active tab's "repo › topic".
 export const spaceTopic = (space: TopicSpace, panes: readonly TopicPane[]): string | undefined => {
   const tabs = [...(space.tabs ?? [])].toSorted((a, b) => Number(b.active) - Number(a.active));
   for (const t of tabs) {
-    const agent = panes.find((p) => p.tab === t.id && p.status && p.name);
-    if (agent) {
-      return topicFromName(agent.name);
+    const agents = panes.filter((p) => p.tab === t.id && p.status);
+    const named = agents.find((p) => p.name);
+    if (named) {
+      return topicFromName(named.name);
+    }
+
+    // A tab still called after its space has no topic yet.
+    const topic = agents.length > 0 && t.named ? topicFromName(t.name) : undefined;
+    if (topic && topic !== space.name) {
+      return topic;
     }
   }
 
@@ -1046,4 +1055,30 @@ export const nerdFont = (
     available.find((f) => isNerd(f) && !/mono$/i.test(f)) ??
     available.find(isNerd)
   );
+};
+
+// The app names a space opened in the home folder `~`, which reads as blank.
+export const spaceLabel = (name: string): string => (name === '~' ? 'home' : name);
+
+export type SidebarSizes = Record<
+  'name' | 'meta' | 'topic' | 'small' | 'line' | 'metaLine' | 'topicLine' | 'header' | 'cell',
+  number
+>;
+
+// The sidebar's sizes (px), set at a 15px terminal font and scaled with it, so
+// the sidebar keeps its proportion to the terminals; within 0.8–1.6x.
+export const sidebarSizes = (fontSize: unknown): SidebarSizes => {
+  const scale = typeof fontSize === 'number' ? Math.min(1.6, Math.max(0.8, fontSize / 15)) : 1;
+  const px = (at15: number): number => Math.round(at15 * scale * 2) / 2;
+  return {
+    name: px(14.5),
+    meta: px(12.5),
+    topic: px(13),
+    small: px(12),
+    line: px(22),
+    metaLine: px(18),
+    topicLine: px(19),
+    header: px(28),
+    cell: px(16),
+  };
 };
