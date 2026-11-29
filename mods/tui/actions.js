@@ -4,16 +4,19 @@ import { agents, exec, focused, layout, openOverlay, panes, run } from 'herdr';
 export const cyclePane = (by) => {
     const f = focused();
     const list = panes().filter((p) => p.tab === f?.tab);
-    if (list.length < 2)
+    if (list.length < 2) {
         return;
+    }
     const i = Math.max(0, list.findIndex((p) => p.pane === f?.pane));
     const next = list[(i + by + list.length) % list.length];
-    if (next)
+    if (next) {
         run('pane.focus', { pane: next.pane });
+    }
 };
 const hasSpacesView = (node) => {
-    if (node?.content?.mod === 'tui' && node.content.props?.view === 'spaces')
+    if (node?.content?.mod === 'tui' && node.content.props?.view === 'spaces') {
         return true;
+    }
     return (node?.children ?? []).some((child) => hasSpacesView(child));
 };
 // prefix+w: the tui sidebar takes the keyboard through its nextCommand(); a
@@ -28,8 +31,9 @@ export const showSpaces = () => {
 };
 export const newWorktree = () => {
     const f = focused();
-    if (!f?.space)
+    if (!f?.space) {
         return;
+    }
     openOverlay({
         mod: 'worktree',
         kind: 'dialog',
@@ -47,8 +51,9 @@ export const openAttention = () => {
     const [best] = agents()
         .filter((a) => a.status === 'blocked' || a.status === 'done')
         .toSorted((a, b) => b.seq - a.seq);
-    if (best)
+    if (best) {
         run('agent.focus', { terminal: best.address });
+    }
 };
 // The editor gets a temp file of the scrollback. The trap removes it however
 // the editor ends: closing its tab hangs the shell up rather than exiting it.
@@ -56,14 +61,17 @@ const DUMP = 'f="$(mktemp "${TMPDIR:-/tmp}/herdr-scrollback.XXXXXX")" && hc read
 // prefix+e: the focused terminal's scrollback in $EDITOR, in a new tab.
 export const editScrollback = async () => {
     const term = focused()?.terminal;
-    if (!term)
+    if (!term) {
         return;
+    }
     const r = await exec('sh', ['-c', DUMP, 'sh', term]);
-    if (r.code !== 0)
+    if (r.code !== 0) {
         return;
+    }
     const [editor, file] = r.stdout.split('\n', 2);
-    if (!editor || !file)
+    if (!editor || !file) {
         return;
+    }
     const script = `trap 'rm -f "$1"' EXIT; trap exit HUP TERM INT; ${editor} "$1"`;
     run('tab.new', { argv: ['sh', '-c', script, 'sh', file] });
 };

@@ -10,8 +10,9 @@ export const where = (s, ps) => JSON.stringify([s.machine, place(s, ps)]);
 export const parseWhere = (key) => JSON.parse(key);
 const base = (path) => path.split('/').findLast(Boolean) ?? path;
 const repoName = (common) => {
-    if (common.endsWith('/.git'))
+    if (common.endsWith('/.git')) {
         return base(common.slice(0, -5));
+    }
     const own = base(common);
     return own === '.bare' ? base(common.slice(0, -own.length - 1)) : own.replace(/\.git$/, '');
 };
@@ -20,8 +21,9 @@ const repoName = (common) => {
 const settle = async (...runs) => {
     const done = await Promise.allSettled(runs);
     const failed = done.find((d) => d.status === 'rejected');
-    if (failed)
+    if (failed) {
         throw failed.reason;
+    }
     return done.flatMap((d) => (d.status === 'fulfilled' ? [d.value] : []));
 };
 const NO_RESULT = {
@@ -30,8 +32,9 @@ const NO_RESULT = {
     stderr: '',
 };
 const counts = (r) => {
-    if (r.code !== 0)
+    if (r.code !== 0) {
         return [0, 0];
+    }
     const [ahead = 0, behind = 0] = r.stdout.trim().split(/\s+/).map(Number);
     return [ahead, behind];
 };

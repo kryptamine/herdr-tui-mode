@@ -124,8 +124,12 @@ export class Overlay {
     }
 
     if ('mode' in act) {
-      if (act.mode === 'resize') this.mode = 'resize';
-      else this.enterCopy(cx);
+      if (act.mode === 'resize') {
+        this.mode = 'resize';
+      } else {
+        this.enterCopy(cx);
+      }
+
       return;
     }
 
@@ -157,16 +161,27 @@ export class Overlay {
   }
 
   private body(t: Colors): Element {
-    if (this.copy) return this.copy.body(t);
+    if (this.copy) {
+      return this.copy.body(t);
+    }
+
     return this.mode === 'resize' ? hintLine(t, RESIZE_HINTS) : grid(t);
   }
 
   press(e: KeyEvent, cx: Context): void {
-    if (this.busy) return;
+    if (this.busy) {
+      return;
+    }
+
     const k = keyName(e);
-    if (this.copy) this.copy.key(e, k);
-    else if (this.mode === 'resize') resize(k);
-    else this.prefix(k, cx);
+    if (this.copy) {
+      this.copy.key(e, k);
+    } else if (this.mode === 'resize') {
+      resize(k);
+    } else {
+      this.prefix(k, cx);
+    }
+
     cx.notify();
   }
 
@@ -225,11 +240,12 @@ const resize = (k: string): void => {
 
   const big = k.startsWith('shift-') || /^[HJKL]$/.test(k);
   const direction = DIRECTIONS[k.replace(/^shift-/, '').toLowerCase()];
-  if (direction)
+  if (direction) {
     run('pane.resize', {
       direction,
       px: big ? STEP * 3 : STEP,
     });
+  }
 };
 
 const grid = (t: Colors): Element => {

@@ -53,18 +53,21 @@ export class Sidebar {
         const tab = focused()?.tab;
         const mine = panes().filter((p) => p.tab === tab);
         const pane = (mine.find((p) => p.focused) ?? mine[0])?.pane;
-        if (pane)
+        if (pane) {
             run('pane.focus', { pane });
-        else
+        }
+        else {
             run('pane.go', { direction: 'right' });
+        }
     }
     key(e, cx) {
         const { rows } = this;
         const i = rows.findIndex((r) => r.w.id === this.cursor);
         const go = (n) => {
             const r = rows[Math.max(0, Math.min(rows.length - 1, n))];
-            if (r)
+            if (r) {
                 this.cursor = r.w.id;
+            }
         };
         switch (keyName(e)) {
             case 'j':
@@ -98,8 +101,9 @@ export class Sidebar {
             }
             default: {
                 const n = /^[1-9]$/.exec(keyName(e))?.[0];
-                if (!n)
+                if (!n) {
                     return;
+                }
                 go(Number(n) - 1);
                 this.choose();
             }
@@ -115,38 +119,47 @@ export class Sidebar {
             run('space.select', { id });
             this.cursor = undefined;
         }
-        else
+        else {
             this.leave();
+        }
     }
     // ---- git (cloned) ----
     checkNew(cx) {
         const now = Date.now();
         const sp = spaces();
-        for (const s of sp)
-            if (!this.shown.has(s.id) && !this.born.has(s.id))
+        for (const s of sp) {
+            if (!this.shown.has(s.id) && !this.born.has(s.id)) {
                 this.born.set(s.id, now);
+            }
+        }
         const due = this.due(now, sp, panes());
-        if (due.size > 0)
+        if (due.size > 0) {
             this.refreshGit(due, cx);
-        if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now))
+        }
+        if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) {
             cx.notify();
+        }
     }
     forget(keys) {
-        for (const k of this.git.keys())
-            if (!keys.has(k)) {
-                this.git.delete(k);
-                this.checked.delete(k);
-                this.unsure.delete(k);
+        for (const k of this.git.keys()) {
+            if (keys.has(k)) {
+                continue;
             }
+            this.git.delete(k);
+            this.checked.delete(k);
+            this.unsure.delete(k);
+        }
         const repos = new Set(this.git
             .values()
             .filter((g) => g !== null)
             .map((g) => g.repo));
-        for (const [repo, watch] of this.watching)
-            if (!repos.has(localRepo(repo))) {
-                this.watching.delete(repo);
-                watch.cancel();
+        for (const [repo, watch] of this.watching) {
+            if (repos.has(localRepo(repo))) {
+                continue;
             }
+            this.watching.delete(repo);
+            watch.cancel();
+        }
     }
     due(now, sp, ps) {
         const at = new Map(sp.map((s) => [s.id, where(s, ps)]));
@@ -155,22 +168,27 @@ export class Sidebar {
         const due = new Set(keys.values().filter((k) => !this.git.has(k)));
         for (const [id, k] of at) {
             const was = this.at.get(id);
-            if (was && was !== k && keys.has(k))
+            if (was && was !== k && keys.has(k)) {
                 due.add(k);
+            }
         }
         this.at = at;
-        for (const k of this.settledKeys(sp, ps, keys))
+        for (const k of this.settledKeys(sp, ps, keys)) {
             due.add(k);
-        for (const k of this.reconnectedKeys(keys))
+        }
+        for (const k of this.reconnectedKeys(keys)) {
             due.add(k);
-        for (const k of this.staleKeys(now, keys))
+        }
+        for (const k of this.staleKeys(now, keys)) {
             due.add(k);
+        }
         return due;
     }
     // While the window is in use, a repository is read again now and then.
     staleKeys(now, keys) {
-        if (!window()?.active)
+        if (!window()?.active) {
             return [];
+        }
         return keys
             .values()
             .filter((k) => Boolean(this.git.get(k)) || this.unsure.has(k))
@@ -184,13 +202,15 @@ export class Sidebar {
         const out = [];
         for (const p of ps) {
             const s = spaceOf.get(p.tab);
-            if (!s || !p.terminal)
+            if (!s || !p.terminal) {
                 continue;
+            }
             const now = p.status === 'working' || !(p.program.shell || p.program.agent);
             busy.set(p.pane, now);
             const key = this.at.get(s.id);
-            if (!now && key && this.busy.get(p.pane))
+            if (!now && key && this.busy.get(p.pane)) {
                 out.push(...this.sameRepo(key, keys));
+            }
         }
         this.busy = busy;
         return out;
@@ -200,8 +220,9 @@ export class Sidebar {
         const out = [];
         for (const m of machines()) {
             const ready = m.layout === 'ready';
-            if (ready && this.ready.get(m.name) === false)
+            if (ready && this.ready.get(m.name) === false) {
                 out.push(...[...keys].filter((k) => parseWhere(k)[0] === m.name));
+            }
             this.ready.set(m.name, ready);
         }
         return out;
@@ -211,10 +232,12 @@ export class Sidebar {
         return [key, ...(repo ? [...keys].filter((k) => this.git.get(k)?.repo === repo) : [])];
     }
     refreshGit(keys, cx) {
-        for (const k of keys)
+        for (const k of keys) {
             this.pending.add(k);
-        if (this.refreshing)
+        }
+        if (this.refreshing) {
             return;
+        }
         this.refreshing = true;
         cx.spawn(async (cx) => {
             while (this.pending.size > 0) {
@@ -222,8 +245,9 @@ export class Sidebar {
                 this.pending.clear();
                 let next = 0;
                 const worker = async () => {
-                    for (let k = batch[next++]; k !== undefined; k = batch[next++])
+                    for (let k = batch[next++]; k !== undefined; k = batch[next++]) {
                         await this.read(k, cx);
+                    }
                 };
                 await Promise.all(Array.from({ length: Math.min(AT_ONCE, batch.length) }, worker));
             }
@@ -236,12 +260,15 @@ export class Sidebar {
         this.unsure.delete(key);
         try {
             const { git, watch } = await check(key);
-            if (git === undefined)
+            if (git === undefined) {
                 this.doubt(key);
-            else
+            }
+            else {
                 this.git.set(key, git);
-            if (watch)
+            }
+            if (watch) {
                 this.watch(watch, cx);
+            }
         }
         catch {
             this.doubt(key);
@@ -249,13 +276,15 @@ export class Sidebar {
     }
     // The check could not tell: keep what was known, and ask again later.
     doubt(key) {
-        if (!this.git.has(key))
+        if (!this.git.has(key)) {
             this.git.set(key, null);
+        }
         this.unsure.add(key);
     }
     watch(repo, cx) {
-        if (this.watching.has(repo))
+        if (this.watching.has(repo)) {
             return;
+        }
         const first = watchFolder(repo);
         this.watching.set(repo, first);
         cx.spawn(async (cx) => {
@@ -263,16 +292,18 @@ export class Sidebar {
             try {
                 for (;;) {
                     await current;
-                    if (this.watching.get(repo) !== current)
+                    if (this.watching.get(repo) !== current) {
                         return;
+                    }
                     const mine = localRepo(repo);
                     const keys = this.git
                         .entries()
                         .filter(([, g]) => g?.repo === mine)
                         .map(([k]) => k)
                         .toArray();
-                    if (keys.length === 0)
+                    if (keys.length === 0) {
                         break;
+                    }
                     this.refreshGit(keys, cx);
                     current = watchFolder(repo);
                     this.watching.set(repo, current);
@@ -281,14 +312,16 @@ export class Sidebar {
             catch {
                 // A watch the app reclaimed: the fallback timer reads the repository.
             }
-            if (this.watching.get(repo) === current)
+            if (this.watching.get(repo) === current) {
                 this.watching.delete(repo);
+            }
         });
     }
     orderingDue(now) {
         const o = this.ordering;
-        if (!o || now - o.at < 1000)
+        if (!o || now - o.at < 1000) {
             return false;
+        }
         return o.machines.every((name) => machines().some((m) => m.name === name && m.layout === 'ready'));
     }
     nest(sp, ps) {
@@ -302,22 +335,25 @@ export class Sidebar {
         const out = [];
         const placed = new Set();
         for (const r of list) {
-            if (nested(r))
+            if (nested(r)) {
                 continue;
+            }
             out.push({
                 ...r,
                 tree: undefined,
             });
-            if (!r.g || r.g.linked || placed.has(r.g.repo))
+            if (!r.g || r.g.linked || placed.has(r.g.repo)) {
                 continue;
+            }
             const { repo } = r.g;
             placed.add(repo);
             const kids = list.filter((k) => nested(k) && k.g?.repo === repo);
-            for (const [n, k] of kids.entries())
+            for (const [n, k] of kids.entries()) {
                 out.push({
                     ...k,
                     tree: n === kids.length - 1 ? '└─' : '├─',
                 });
+            }
         }
         return out;
     }
@@ -330,13 +366,15 @@ export class Sidebar {
             this.ordering = undefined;
             return;
         }
-        if (this.ordering?.key === key && !this.orderingDue(Date.now()))
+        if (this.ordering?.key === key && !this.orderingDue(Date.now())) {
             return;
+        }
         const moved = new Set();
         for (const [i, r] of out.entries()) {
             const from = order.indexOf(r.w.id);
-            if (from === i)
+            if (from === i) {
                 continue;
+            }
             run('space.move', {
                 id: r.w.id,
                 index: i + 1,
@@ -355,12 +393,14 @@ export class Sidebar {
         const ps = panes();
         const now = Date.now();
         for (const w of sp) {
-            if (this.shown.has(w.id))
+            if (this.shown.has(w.id)) {
                 continue;
+            }
             const born = this.born.get(w.id) ?? now;
             this.born.set(w.id, born);
-            if (this.git.has(where(w, ps)) || now - born > 1500)
+            if (this.git.has(where(w, ps)) || now - born > 1500) {
                 this.shown.add(w.id);
+            }
         }
         const out = this.nest(sp, ps);
         this.reorder(sp, out);
@@ -457,8 +497,9 @@ export class Sidebar {
     }
     // While a row is dragged over another one: a line where it would land.
     dropLine(el, w, i, t) {
-        if (this.pressed === undefined || this.over !== w.id || this.pressed === w.id)
+        if (this.pressed === undefined || this.over !== w.id || this.pressed === w.id) {
             return el;
+        }
         const { pressed } = this;
         const fromIndex = spaces().findIndex((s) => s.id === pressed);
         return el.child(div()
@@ -477,14 +518,16 @@ export class Sidebar {
         this.over = undefined;
         if (from !== undefined && over === w.id && from !== w.id) {
             const index = spaces().findIndex((s) => s.id === w.id);
-            if (index !== -1)
+            if (index !== -1) {
                 run('space.move', {
                     id: from,
                     index: index + 1,
                 });
+            }
         }
-        else if (from === w.id)
+        else if (from === w.id) {
             run('space.select', { id: w.id });
+        }
     }
     init(cx) {
         this.handle = cx.focus_handle();
@@ -492,22 +535,26 @@ export class Sidebar {
         // poll for it, or the navigation hint and cursor stay on screen.
         cx.timer.every(250, (cx) => {
             const now = this.handle?.is_focused() ?? false;
-            if (now === this.drawnFocused)
+            if (now === this.drawnFocused) {
                 return;
-            if (!now)
+            }
+            if (!now) {
                 this.cursor = undefined;
+            }
             cx.notify();
         });
-        if (checking())
+        if (checking()) {
             return;
+        }
         cx.timer.every(250, (cx) => {
             this.checkNew(cx);
         });
         cx.spawn(async (cx) => {
             for (;;) {
                 const c = await nextCommand();
-                if (c === 'focus' || c === 'navigate')
+                if (c === 'focus' || c === 'navigate') {
                     this.navigate(cx);
+                }
             }
         });
     }
@@ -587,8 +634,9 @@ const stateIcon = (status, t) => {
         .w(14)
         .flex_none()
         .text_color(status ? t[status] : t.dim);
-    if (status === 'working')
+    if (status === 'working') {
         return cell.frames(SPIN, 90);
+    }
     return cell.child(status ? ICON[status] : '·');
 };
 // The space's place in the list, as tmux numbers windows; the shown one inverted.

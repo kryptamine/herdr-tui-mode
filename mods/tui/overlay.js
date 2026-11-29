@@ -82,10 +82,12 @@ export class Overlay {
             return;
         }
         if ('mode' in act) {
-            if (act.mode === 'resize')
+            if (act.mode === 'resize') {
                 this.mode = 'resize';
-            else
+            }
+            else {
                 this.enterCopy(cx);
+            }
             return;
         }
         // Closing ends this copy's tasks: async work closes when it's done.
@@ -111,20 +113,25 @@ export class Overlay {
         this.copy.start(cx);
     }
     body(t) {
-        if (this.copy)
+        if (this.copy) {
             return this.copy.body(t);
+        }
         return this.mode === 'resize' ? hintLine(t, RESIZE_HINTS) : grid(t);
     }
     press(e, cx) {
-        if (this.busy)
+        if (this.busy) {
             return;
+        }
         const k = keyName(e);
-        if (this.copy)
+        if (this.copy) {
             this.copy.key(e, k);
-        else if (this.mode === 'resize')
+        }
+        else if (this.mode === 'resize') {
             resize(k);
-        else
+        }
+        else {
             this.prefix(k, cx);
+        }
         cx.notify();
     }
     init(cx) {
@@ -174,11 +181,12 @@ const resize = (k) => {
     }
     const big = k.startsWith('shift-') || /^[HJKL]$/.test(k);
     const direction = DIRECTIONS[k.replace(/^shift-/, '').toLowerCase()];
-    if (direction)
+    if (direction) {
         run('pane.resize', {
             direction,
             px: big ? STEP * 3 : STEP,
         });
+    }
 };
 const grid = (t) => {
     const column = ({ name, keys }) => v_flex()

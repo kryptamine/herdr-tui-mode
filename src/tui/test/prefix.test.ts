@@ -62,8 +62,9 @@ test('splits, swaps and modes', () => {
 });
 
 test('unknown keys, escape and the skipped q/R close', () => {
-  for (const k of ['escape', 'y', 'q', 'R', 'ctrl-x'])
+  for (const k of ['escape', 'y', 'q', 'R', 'ctrl-x']) {
     assert.deepEqual(prefixAction(k), { close: true });
+  }
 });
 
 test('ctrl chords keep their keystroke', () => {
@@ -74,5 +75,7 @@ test('ctrl chords keep their keystroke', () => {
 // The hint lays each group out as a column; a ninth row would push the card
 // past the status bar.
 test('every hint group fits in eight rows', () => {
-  for (const g of PREFIX_GROUPS) assert.ok(g.keys.length <= 8, g.name);
+  for (const g of PREFIX_GROUPS) {
+    assert.ok(g.keys.length <= 8, g.name);
+  }
 });

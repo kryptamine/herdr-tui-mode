@@ -6,10 +6,12 @@ import { div, View } from 'gpui-kit';
 import { Overlay } from "./overlay.js";
 import { Sidebar } from "./sidebar.js";
 const pick = (p) => {
-    if (p.overlay)
+    if (p.overlay) {
         return new Overlay();
-    if (p.view === 'spaces')
+    }
+    if (p.view === 'spaces') {
         return new Sidebar();
+    }
     return undefined;
 };
 export default class Tui extends View {

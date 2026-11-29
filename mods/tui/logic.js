@@ -5,10 +5,12 @@
 // "shift-tab", "ctrl-u").
 export const keyName = (e) => {
     const m = e.modifiers;
-    if (m?.control || m?.alt || m?.platform)
+    if (m?.control || m?.alt || m?.platform) {
         return e.keystroke;
-    if (e.key.length > 1)
+    }
+    if (e.key.length > 1) {
         return e.keystroke;
+    }
     return e.key_char ?? (m?.shift ? e.key.toUpperCase() : e.key);
 };
 const run = (name, args = {}) => ({
@@ -232,8 +234,9 @@ const PREFIX = PREFIX_GROUPS.flatMap((g) => g.keys);
 const BY_KEY = new Map(PREFIX.flatMap((b) => (b.act ? [[b.key, b.act]] : [])));
 // What a key does in prefix mode; anything unknown (Esc included) closes.
 export const prefixAction = (k) => {
-    if (/^[1-9]$/.test(k))
+    if (/^[1-9]$/.test(k)) {
         return run('tab.select', { index: Number(k) });
+    }
     return BY_KEY.get(k) ?? { close: true };
 };
 // hjkl and the arrows, as the app's directions.
@@ -355,11 +358,12 @@ export const span = (s, grid) => {
 // v and V as vim has them: the same key again leaves, the other one switches
 // and keeps the anchor.
 export const toggleMode = (s, to) => {
-    if (s.mode === to)
+    if (s.mode === to) {
         return {
             ...s,
             mode: 'normal',
         };
+    }
     return {
         mode: to,
         anchor: s.mode === 'normal' ? s.cursor : s.anchor,
@@ -371,20 +375,25 @@ const repeat = (direction, times) => Array.from({ length: times }, () => directi
 // an up or down keeps the column, and a right is held back past a line's text.
 export const path = (from, to, cols) => {
     const rows = repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row));
-    if (to.col === from.col)
+    if (to.col === from.col) {
         return rows;
-    if (to.col === 0)
+    }
+    if (to.col === 0) {
         return [...rows, 'line_start'];
-    if (to.col === cols - 1)
+    }
+    if (to.col === cols - 1) {
         return [...rows, 'line_end'];
+    }
     return [...rows, ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col))];
 };
 // Lines to scroll a view of `len` rows from `offset` so it shows `row`.
 export const scrollBy = (row, offset, len) => {
-    if (row < offset)
+    if (row < offset) {
         return row - offset;
-    if (row >= offset + len)
+    }
+    if (row >= offset + len) {
         return row - (offset + len - 1);
+    }
     return 0;
 };
 const MOTIONS = new Set(['w', 'b', 'e', 'W', 'B', 'E', '{', '}']);
@@ -392,10 +401,12 @@ export const isMotion = (k) => MOTIONS.has(k);
 // 0: blank (line ends count as blank), 1: word chars, 2: punctuation.
 // `big` (W/B/E): any non-blank is one class.
 const charClass = (ch, big) => {
-    if (ch === undefined || /\s/.test(ch))
+    if (ch === undefined || /\s/.test(ch)) {
         return 0;
-    if (big)
+    }
+    if (big) {
         return 1;
+    }
     return /[\p{L}\p{N}_]/u.test(ch) ? 1 : 2;
 };
 // Positions run row by row; each row ends with one virtual blank at col = length.
@@ -415,8 +426,9 @@ const stream = (lines) => {
     };
     const toCell = (i) => {
         let r = 0;
-        while (r + 1 < rows.length && startOf(r + 1) <= i)
+        while (r + 1 < rows.length && startOf(r + 1) <= i) {
             r++;
+        }
         return {
             row: r,
             col: i - startOf(r),
@@ -437,10 +449,12 @@ const paragraph = (lines, at, by) => {
     const blank = (r) => lines[r]?.trim() === '';
     const inside = (r) => r >= 0 && r < lines.length;
     let r = at.row + by;
-    while (inside(r) && blank(r))
+    while (inside(r) && blank(r)) {
         r += by;
-    while (inside(r) && !blank(r))
+    }
+    while (inside(r) && !blank(r)) {
         r += by;
+    }
     return {
         row: Math.max(0, Math.min(r, lines.length - 1)),
         col: 0,
@@ -449,29 +463,36 @@ const paragraph = (lines, at, by) => {
 const wordStart = ({ cls, last }, from) => {
     let i = from;
     const c = cls(i);
-    if (c)
-        while (i < last && cls(i) === c)
+    if (c) {
+        while (i < last && cls(i) === c) {
             i++;
-    while (i < last && cls(i) === 0)
+        }
+    }
+    while (i < last && cls(i) === 0) {
         i++;
+    }
     return i;
 };
 const wordEnd = ({ cls, last }, from) => {
     let i = Math.min(from + 1, last);
-    while (i < last && cls(i) === 0)
+    while (i < last && cls(i) === 0) {
         i++;
+    }
     const c = cls(i);
-    while (i < last && cls(i + 1) === c)
+    while (i < last && cls(i + 1) === c) {
         i++;
+    }
     return i;
 };
 const wordBack = ({ cls }, from) => {
     let i = Math.max(from - 1, 0);
-    while (i > 0 && cls(i) === 0)
+    while (i > 0 && cls(i) === 0) {
         i--;
+    }
     const c = cls(i);
-    while (i > 0 && cls(i - 1) === c)
+    while (i > 0 && cls(i - 1) === c) {
         i--;
+    }
     return i;
 };
 const WORD_MOTIONS = {
@@ -484,10 +505,12 @@ const WORD_MOTIONS = {
 };
 // Where a vim-style motion lands from `at`.
 export const motion = (lines, at, kind) => {
-    if (lines.length === 0)
+    if (lines.length === 0) {
         return at;
-    if (kind === '}' || kind === '{')
+    }
+    if (kind === '}' || kind === '{') {
         return paragraph(lines, at, kind === '}' ? 1 : -1);
+    }
     const s = stream(lines);
     const big = kind === 'W' || kind === 'B' || kind === 'E';
     const walk = {
@@ -499,8 +522,9 @@ export const motion = (lines, at, kind) => {
 // The next (`dir` 1) or previous (-1) match of `query` from `at`, wrapping;
 // smartcase: a query with an uppercase letter is case-sensitive.
 export const find = (lines, at, query, dir) => {
-    if (!query)
+    if (!query) {
         return undefined;
+    }
     const fold = query === query.toLowerCase();
     const norm = (s) => (fold ? s.toLowerCase() : s);
     const q = norm(query);
@@ -515,8 +539,9 @@ export const find = (lines, at, query, dir) => {
             });
         }
     }
-    if (dir > 0)
+    if (dir > 0) {
         return hits.find((h) => h.row > at.row || (h.row === at.row && h.col > at.col)) ?? hits[0];
+    }
     return (hits.findLast((h) => h.row < at.row || (h.row === at.row && h.col < at.col)) ?? hits.at(-1));
 };
 const URGENCY = {
@@ -528,20 +553,24 @@ const URGENCY = {
 // The most urgent status the TUI shows: blocked > working > done > idle.
 export const worstStatus = (statuses) => {
     let best;
-    for (const s of statuses)
-        if (s && (!best || URGENCY[s] > URGENCY[best]))
+    for (const s of statuses) {
+        if (s && (!best || URGENCY[s] > URGENCY[best])) {
             best = s;
+        }
+    }
     return best;
 };
 // The topic part of a herdr-auto-title name ("3 · <icon> repo › topic"):
 // without the place number, the leading icon, and anything before the last ›.
 export const topicFromName = (name) => {
-    if (!name)
+    if (!name) {
         return undefined;
+    }
     let s = name.replace(/^\s*\d+\s*·\s*/, '');
     const cut = s.lastIndexOf('›');
-    if (cut !== -1)
+    if (cut !== -1) {
         s = s.slice(cut + 1);
+    }
     s = s.replace(/^[^\p{L}\p{N}[(]+/u, '').trim();
     return s || undefined;
 };
@@ -551,12 +580,14 @@ export const spaceTopic = (space, panes) => {
     const tabs = [...(space.tabs ?? [])].toSorted((a, b) => Number(b.active) - Number(a.active));
     for (const t of tabs) {
         const agent = panes.find((p) => p.tab === t.id && p.status && p.name);
-        if (agent)
+        if (agent) {
             return topicFromName(agent.name);
+        }
     }
     const active = tabs.find((t) => t.active);
-    if (active?.named && active.name.includes('›'))
+    if (active?.named && active.name.includes('›')) {
         return topicFromName(active.name);
+    }
     return undefined;
 };
 // What lies before and after a row's or column's child: the fixed sizes of
@@ -575,22 +606,26 @@ const besides = (node, child) => {
 // How far the tab's block sits from the window's edges, from the shown layout.
 // Undefined when it isn't shown, or a sibling on its way is sized by weight.
 export const tabInsets = (node) => {
-    if (node.content?.tab)
+    if (node.content?.tab) {
         return {
             right: 0,
             bottom: 0,
             left: 0,
         };
+    }
     const shown = (node.children ?? []).filter((c) => !c.hidden);
     for (const child of shown) {
         const inner = tabInsets(child);
-        if (!inner)
+        if (!inner) {
             continue;
-        if (node.type === 'stack')
+        }
+        if (node.type === 'stack') {
             return inner;
+        }
         const side = besides(node, child);
-        if (!side)
+        if (!side) {
             return undefined;
+        }
         const [before, after] = side;
         return node.type === 'row'
             ? {

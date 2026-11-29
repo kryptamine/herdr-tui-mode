@@ -16,8 +16,12 @@ const keyEvent = (token: string): KeyEvent => {
   const named = key.length > 1;
   const shift = !named && key !== key.toLowerCase();
   let keystroke = key;
-  if (control) keystroke = token;
-  else if (shift) keystroke = `shift-${key.toLowerCase()}`;
+  if (control) {
+    keystroke = token;
+  } else if (shift) {
+    keystroke = `shift-${key.toLowerCase()}`;
+  }
+
   return {
     key: named ? key : key.toLowerCase(),
     keystroke,
@@ -41,8 +45,11 @@ export default class Driver extends View {
     cx.spawn(async (cx) => {
       const step = await exec('cat', [STEP]);
       for (const token of step.stdout.trim().split(/\s+/)) {
-        if (token.startsWith('@')) await cx.sleep(Number(token.slice(1)));
-        else this.overlay.press(keyEvent(token), cx);
+        if (token.startsWith('@')) {
+          await cx.sleep(Number(token.slice(1)));
+        } else {
+          this.overlay.press(keyEvent(token), cx);
+        }
       }
     });
   }

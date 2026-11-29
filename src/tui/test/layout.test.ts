@@ -34,7 +34,10 @@ test('a shown panel and a hidden sidebar move the edges', () => {
   const root = tui();
   const sidebar = find(root, 'sidebar');
   const panel = find(root, 'panel');
-  if (!sidebar || !panel) throw new Error('tui.json lost its sidebar or panel');
+  if (!sidebar || !panel) {
+    throw new Error('tui.json lost its sidebar or panel');
+  }
+
   sidebar.hidden = true;
   panel.hidden = false;
   assert.deepEqual(tabInsets(root), {

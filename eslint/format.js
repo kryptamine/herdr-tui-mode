@@ -14,6 +14,9 @@ export default [
     files: ['**/*.{ts,tsx}'],
     plugins: { '@stylistic': stylistic },
     rules: {
+      // Every body is a block, an early return too. Prettier's config turns
+      // this off, so it is set again here.
+      curly: ['error', 'all'],
       // A type is written one property to a line, however few it has; an
       // object is from its second property on.
       '@stylistic/object-curly-newline': [
