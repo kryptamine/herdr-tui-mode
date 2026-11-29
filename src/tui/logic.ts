@@ -54,199 +54,231 @@ export const keyName = (e: KeyPress): string => {
   return e.key_char ?? (m?.shift ? e.key.toUpperCase() : e.key);
 };
 
+export type PrefixGroup = {
+  name: string;
+  keys: readonly PrefixBinding[];
+};
+
 const run = (name: string, args: Record<string, unknown> = {}): RunAction => ({
   run: [name, args],
 });
 
-// The TUI's prefix keymap, in hint order.
-export const PREFIX: readonly PrefixBinding[] = [
+// The TUI's prefix keymap as the hint shows it: a column per group.
+export const PREFIX_GROUPS: readonly PrefixGroup[] = [
   {
-    key: 'c',
-    label: 'new tab',
-    act: run('tab.new'),
+    name: 'tabs',
+    keys: [
+      {
+        key: 'c',
+        label: 'new tab',
+        act: run('tab.new'),
+      },
+      {
+        key: 'n',
+        label: 'next tab',
+        act: run('tab.next'),
+      },
+      {
+        key: 'p',
+        label: 'prev tab',
+        act: run('tab.prev'),
+      },
+      {
+        key: '1-9',
+        label: 'tab N',
+      },
+      {
+        key: 'T',
+        label: 'rename tab',
+        act: run('tab.rename'),
+      },
+      {
+        key: 'X',
+        label: 'close tab',
+        act: run('tab.close'),
+      },
+    ],
   },
   {
-    key: 'n',
-    label: 'next tab',
-    act: run('tab.next'),
+    name: 'panes',
+    keys: [
+      {
+        key: 'v',
+        label: 'split right',
+        act: run('pane.split', { direction: 'right' }),
+      },
+      {
+        key: '-',
+        label: 'split down',
+        act: run('pane.split', { direction: 'down' }),
+      },
+      {
+        key: 'h',
+        label: 'pane left',
+        act: run('pane.go', { direction: 'left' }),
+      },
+      {
+        key: 'j',
+        label: 'pane down',
+        act: run('pane.go', { direction: 'down' }),
+      },
+      {
+        key: 'k',
+        label: 'pane up',
+        act: run('pane.go', { direction: 'up' }),
+      },
+      {
+        key: 'l',
+        label: 'pane right',
+        act: run('pane.go', { direction: 'right' }),
+      },
+      {
+        key: 'tab',
+        label: 'next pane',
+        act: {
+          special: 'cycle',
+          by: 1,
+        },
+      },
+      {
+        key: 'shift-tab',
+        show: '⇧tab',
+        label: 'prev pane',
+        act: {
+          special: 'cycle',
+          by: -1,
+        },
+      },
+    ],
   },
   {
-    key: 'p',
-    label: 'prev tab',
-    act: run('tab.prev'),
+    name: 'arrange',
+    keys: [
+      {
+        key: 'H',
+        label: 'swap left',
+        act: run('pane.swap', { direction: 'left' }),
+      },
+      {
+        key: 'J',
+        label: 'swap down',
+        act: run('pane.swap', { direction: 'down' }),
+      },
+      {
+        key: 'K',
+        label: 'swap up',
+        act: run('pane.swap', { direction: 'up' }),
+      },
+      {
+        key: 'L',
+        label: 'swap right',
+        act: run('pane.swap', { direction: 'right' }),
+      },
+      {
+        key: 'x',
+        label: 'close pane',
+        act: run('pane.close'),
+      },
+      {
+        key: 'z',
+        label: 'zoom',
+        act: run('pane.zoom'),
+      },
+      {
+        key: 'P',
+        label: 'rename pane',
+        act: run('pane.rename'),
+      },
+      {
+        key: 'r',
+        label: 'resize mode',
+        act: { mode: 'resize' },
+      },
+    ],
   },
   {
-    key: '1-9',
-    label: 'tab N',
+    name: 'spaces',
+    keys: [
+      {
+        key: 'b',
+        label: 'sidebar',
+        act: run('layout.toggle', { id: 'sidebar' }),
+      },
+      {
+        key: 'g',
+        label: 'goto',
+        act: run('mod.open', { name: 'picker' }),
+      },
+      {
+        key: 'w',
+        label: 'spaces list',
+        act: { special: 'spaces' },
+      },
+      {
+        key: 'N',
+        label: 'new space',
+        act: run('space.new'),
+      },
+      {
+        key: 'W',
+        label: 'rename space',
+        act: run('space.rename'),
+      },
+      {
+        key: 'D',
+        label: 'close space',
+        act: run('space.close'),
+      },
+      {
+        key: 'G',
+        label: 'new worktree',
+        act: { special: 'worktree' },
+      },
+    ],
   },
   {
-    key: 'T',
-    label: 'rename tab',
-    act: run('tab.rename'),
-  },
-  {
-    key: 'X',
-    label: 'close tab',
-    act: run('tab.close'),
-  },
-  {
-    key: 'v',
-    label: 'split right',
-    act: run('pane.split', { direction: 'right' }),
-  },
-  {
-    key: '-',
-    label: 'split down',
-    act: run('pane.split', { direction: 'down' }),
-  },
-  {
-    key: 'h',
-    label: 'pane left',
-    act: run('pane.go', { direction: 'left' }),
-  },
-  {
-    key: 'j',
-    label: 'pane down',
-    act: run('pane.go', { direction: 'down' }),
-  },
-  {
-    key: 'k',
-    label: 'pane up',
-    act: run('pane.go', { direction: 'up' }),
-  },
-  {
-    key: 'l',
-    label: 'pane right',
-    act: run('pane.go', { direction: 'right' }),
-  },
-  {
-    key: 'H',
-    label: 'swap left',
-    act: run('pane.swap', { direction: 'left' }),
-  },
-  {
-    key: 'J',
-    label: 'swap down',
-    act: run('pane.swap', { direction: 'down' }),
-  },
-  {
-    key: 'K',
-    label: 'swap up',
-    act: run('pane.swap', { direction: 'up' }),
-  },
-  {
-    key: 'L',
-    label: 'swap right',
-    act: run('pane.swap', { direction: 'right' }),
-  },
-  {
-    key: 'tab',
-    label: 'next pane',
-    act: {
-      special: 'cycle',
-      by: 1,
-    },
-  },
-  {
-    key: 'shift-tab',
-    show: '⇧tab',
-    label: 'prev pane',
-    act: {
-      special: 'cycle',
-      by: -1,
-    },
-  },
-  {
-    key: 'x',
-    label: 'close pane',
-    act: run('pane.close'),
-  },
-  {
-    key: 'z',
-    label: 'zoom',
-    act: run('pane.zoom'),
-  },
-  {
-    key: 'P',
-    label: 'rename pane',
-    act: run('pane.rename'),
-  },
-  {
-    key: 'r',
-    label: 'resize mode',
-    act: { mode: 'resize' },
-  },
-  {
-    key: '[',
-    label: 'copy mode',
-    act: { mode: 'copy' },
-  },
-  {
-    key: 'b',
-    label: 'sidebar',
-    act: run('layout.toggle', { id: 'sidebar' }),
-  },
-  {
-    key: 'g',
-    label: 'goto',
-    act: run('mod.open', { name: 'picker' }),
-  },
-  {
-    key: 'w',
-    label: 'spaces list',
-    act: { special: 'spaces' },
-  },
-  {
-    key: 'N',
-    label: 'new space',
-    act: run('space.new'),
-  },
-  {
-    key: 'W',
-    label: 'rename space',
-    act: run('space.rename'),
-  },
-  {
-    key: 'D',
-    label: 'close space',
-    act: run('space.close'),
-  },
-  {
-    key: 'G',
-    label: 'new worktree',
-    act: { special: 'worktree' },
-  },
-  {
-    key: 's',
-    label: 'settings',
-    act: run('app.settings'),
-  },
-  {
-    key: '?',
-    label: 'all keys',
-    act: run('app.help'),
-  },
-  {
-    key: 'e',
-    label: 'edit scrollback',
-    act: { special: 'scrollback' },
-  },
-  {
-    key: 'o',
-    label: 'open attention',
-    act: { special: 'attention' },
-  },
-  {
-    key: 'q',
-    label: 'detach (skip)',
-    skip: true,
-  },
-  {
-    key: 'R',
-    label: 'reload (skip)',
-    skip: true,
+    name: 'more',
+    keys: [
+      {
+        key: '[',
+        label: 'copy mode',
+        act: { mode: 'copy' },
+      },
+      {
+        key: 's',
+        label: 'settings',
+        act: run('app.settings'),
+      },
+      {
+        key: '?',
+        label: 'all keys',
+        act: run('app.help'),
+      },
+      {
+        key: 'e',
+        label: 'edit scrollback',
+        act: { special: 'scrollback' },
+      },
+      {
+        key: 'o',
+        label: 'open attention',
+        act: { special: 'attention' },
+      },
+      {
+        key: 'q',
+        label: 'detach (skip)',
+        skip: true,
+      },
+      {
+        key: 'R',
+        label: 'reload (skip)',
+        skip: true,
+      },
+    ],
   },
 ];
+
+const PREFIX: readonly PrefixBinding[] = PREFIX_GROUPS.flatMap((g) => g.keys);
 
 const BY_KEY = new Map(PREFIX.flatMap((b) => (b.act ? [[b.key, b.act] as const] : [])));
 
@@ -482,5 +514,76 @@ export const spaceTopic = (space: TopicSpace, panes: readonly TopicPane[]): stri
 
   const active = tabs.find((t) => t.active);
   if (active?.named && active.name.includes('›')) return topicFromName(active.name);
+  return undefined;
+};
+
+export type LayoutNode = {
+  type?: string;
+  children?: readonly LayoutNode[];
+  size?: {
+    px?: number;
+  };
+  hidden?: boolean;
+  divider?: {
+    width?: number;
+  };
+  gap?: number;
+  content?: {
+    tab?: string;
+  };
+};
+
+// Where the tab's block ends, counted in from the window's edges.
+export type Insets = {
+  right: number;
+  bottom: number;
+  left: number;
+};
+
+// What lies before and after a row's or column's child: the fixed sizes of
+// the shown siblings, with a divider or gap at each boundary.
+const besides = (node: LayoutNode, child: LayoutNode): [number, number] | undefined => {
+  const shown = (node.children ?? []).filter((c) => !c.hidden);
+  const at = shown.indexOf(child);
+  const line = (node.divider?.width ?? 0) + (node.gap ?? 0);
+  const sum = (part: readonly LayoutNode[]): number | undefined =>
+    part.every((c) => c.size?.px !== undefined)
+      ? part.reduce((n, c) => n + (c.size?.px ?? 0) + line, 0)
+      : undefined;
+
+  const before = sum(shown.slice(0, at));
+  const after = sum(shown.slice(at + 1));
+  return before === undefined || after === undefined ? undefined : [before, after];
+};
+
+// How far the tab's block sits from the window's edges, from the shown layout.
+// Undefined when it isn't shown, or a sibling on its way is sized by weight.
+export const tabInsets = (node: LayoutNode): Insets | undefined => {
+  if (node.content?.tab)
+    return {
+      right: 0,
+      bottom: 0,
+      left: 0,
+    };
+  const shown = (node.children ?? []).filter((c) => !c.hidden);
+  for (const child of shown) {
+    const inner = tabInsets(child);
+    if (!inner) continue;
+    if (node.type === 'stack') return inner;
+    const side = besides(node, child);
+    if (!side) return undefined;
+    const [before, after] = side;
+    return node.type === 'row'
+      ? {
+          ...inner,
+          left: inner.left + before,
+          right: inner.right + after,
+        }
+      : {
+          ...inner,
+          bottom: inner.bottom + after,
+        };
+  }
+
   return undefined;
 };

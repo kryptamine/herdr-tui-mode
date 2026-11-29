@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { keyName, prefixAction, type KeyPress } from '../logic.ts';
+import { keyName, PREFIX_GROUPS, prefixAction, type KeyPress } from '../logic.ts';
 
 type Mods = Partial<NonNullable<KeyPress['modifiers']>>;
 
@@ -69,4 +69,10 @@ test('unknown keys, escape and the skipped q/R close', () => {
 test('ctrl chords keep their keystroke', () => {
   assert.equal(keyName(ev('u', { control: true }, 'u', 'ctrl-u')), 'ctrl-u');
   assert.equal(keyName(ev('space', {}, ' ', 'space')), 'space');
+});
+
+// The hint lays each group out as a column; a ninth row would push the card
+// past the status bar.
+test('every hint group fits in eight rows', () => {
+  for (const g of PREFIX_GROUPS) assert.ok(g.keys.length <= 8, g.name);
 });

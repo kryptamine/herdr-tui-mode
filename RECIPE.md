@@ -18,25 +18,35 @@ Left to right, the layout is `main`'s with three changes:
 - **Sidebar, 268px.** Brand bar (46px), then the spaces list and the shipped
   agents list at equal weight, then the footer (69px). The spaces list is this
   mod's. Each space takes two rows:
-  - Row 1, 18px: a 14px state icon, the space name (bold `accent` when it is
-    shown), the branch in `muted` at 11.5px, and git counts: `↑n` in `done`,
+  - Row 1, 18px: the space's number at 11px in `dim`, as tmux numbers
+    windows (the shown space's inverted in `accent`), a 14px state icon, the
+    space name (bold `accent` when it is shown), the branch in `muted` at
+    11.5px, and git counts in `dim` brackets: `[↑n ↓n ●n]`, `↑n` in `done`,
     `↓n` in `blocked`, `●n` dirty files in `working`.
   - Row 2, 16px: the topic, 12px bold.
 
-  With remote machines, each machine is headed by a 20px `── name` line at
-  11px in `dim`. A worktree sits indented under its main checkout. The shown
-  space has a 2px `accent` left edge on `raised`. The row under the keyboard
+  With remote machines, each machine is headed by a 20px `── name ────` rule
+  at 11px in `dim`, the line in `border` to the right edge. A worktree sits
+  under its main checkout behind `├─`/`└─`. The shown space has a 2px
+  `accent` left edge on `raised`. The row under the keyboard
   cursor is `selected`. Rows drag to reorder within a machine, and a right
   click opens the shipped space menu.
 
 - **Work column.** Tabs (42px), the pane area with no gaps and no radius, the
-  files/changes stack (368px), and the status bar (28px).
-- **Overlay.** A 760×250 frameless popup, 12px above the bottom edge. It is a
-  card with a 1px `accent` border and a 2px radius. A 22px `accent` header
-  shows the mode (`PREFIX  ctrl-b`, `RESIZE`, `COPY`, `COPY  VISUAL`,
-  `COPY  V-LINE`) with a hint on the right. Under it, key and label pairs:
-  the key bold in `accent`, the label in `muted`, at 12px. Prefix mode lays
-  them out in four columns.
+  files/changes stack (368px), and the status bar (28px). Panes are framed
+  only when a tab is split (`lone: false`): 1px `border`, `accent` on the
+  focused one, with the `pane` header.
+- **Overlay.** A frameless popup whose card spans the terminals, from the
+  sidebar's edge to the files panel's (or the window's), and sits on the
+  status bar, as nvim's which-key does. The card is a box-drawing frame, `┌─ MODE ─── help ─┐`, in 1px
+  `accent` lines on `chrome`: the mode inverted in `accent` (`PREFIX`,
+  `RESIZE`, `COPY`), `ctrl-b` bold beside `PREFIX`, and the help in `dim`
+  on the right. Under it, key and label
+  pairs: the key bold in `accent`, the label in `muted`, at 12px. Prefix mode
+  lays them out in five columns headed `── tabs`, `── panes`, `── arrange`,
+  `── spaces`, `── more` in `dim`. Copy mode ends with a vim-style status
+  line: `-- VISUAL --` or `-- V-LINE --`, or the query being typed, then the
+  last search and the cursor as `L12:C4`. A click beside the card closes it.
 - **Theme** `gruber-darker-renaissance`: background `#000000`, text
   `#d2d2cc`, accent `#efd45b`, subtext `#96a29c`, active row `#1e1e1e`.
 
@@ -55,8 +65,8 @@ Left to right, the layout is `main`'s with three changes:
     `P` renames.
   - Modes: `r` resize, `[` copy.
   - Window: `b` toggles the sidebar. `g` opens the picker. `w` gives the
-    spaces list the keyboard (`j`/`k` or arrows move, Enter shows the space,
-    Esc goes back).
+    spaces list the keyboard (`j`/`k` or arrows move, `1-9` or Enter shows
+    the space, Esc goes back).
   - Spaces: `N` new, `W` rename, `D` close (asks first). `G` opens the shipped
     worktree dialog.
   - Other: `s` settings, `?` all keys. `e` opens the focused terminal's
@@ -80,8 +90,9 @@ Left to right, the layout is `main`'s with three changes:
 
 - `mods/tui/`, one mod with two roles picked by props. `{overlay}` is the
   `mod.open:tui` popup, and `{view: "spaces"}` is the sidebar list.
-  `mod.json` sets `place: "none"`, `focusable: true`, the popup's size, and a
-  palette entry "TUI prefix (ctrl-b)".
+  `mod.json` sets `place: "none"`, `focusable: true`, the popup (`at: "top"`,
+  as wide and up to as tall as the window), and a palette entry "TUI prefix
+  (ctrl-b)".
 - `layouts/tui.json`: a clone of `main` (0.1.18) whose spaces block is
   `{mod: "tui", props: {view: "spaces"}}`. Its theme is
   `gruber-darker-renaissance`, with 1px `border` dividers and
@@ -116,6 +127,10 @@ Left to right, the layout is `main`'s with three changes:
   it to settle.
 - The app has no store for `$topic`: it exists only as pane names, from
   herdr-auto-title. Without that integration, row 2 is mostly empty.
+- A popup opens only at the top or at a point, 9px in from the window's top
+  and left, and is as tall as its content. The overlay reads the shown
+  layout (`layout()`: live sizes and hidden blocks) to pad itself onto the
+  terminals; with a block sized by weight on the way it spans the window.
 - `place: "none"` keeps the mod out of other layouts. It appears only where
   `tui.json` puts it, or as the popup.
 

@@ -66,6 +66,8 @@ const selection = (): Selection | undefined => focused()?.selection ?? undefined
 
 const cursor = (): Cell | undefined => selection()?.end;
 
+const cellText = (c: Cell): string => `L${String(c.row + 1)}:C${String(c.col + 1)}`;
+
 const snapshot = (): string => JSON.stringify(selection());
 
 export class CopyMode {
@@ -344,6 +346,54 @@ export class CopyMode {
     if (hit) await this.goTo(cx, hit);
   }
 
+  private modeName(): string {
+    if (this.line) return '-- V-LINE --';
+    return this.selecting ? '-- VISUAL --' : '';
+  }
+
+  private statusLeft(t: Colors): Element {
+    const { typing } = this;
+    if (typing)
+      return h_flex()
+        .child(
+          div()
+            .text_color(t.accent)
+            .child(typing.dir > 0 ? '/' : '?'),
+        )
+        .child(div().text_color(t.foreground).child(typing.text))
+        .child(div().w(7).h(15).bg(t.accent));
+    if (this.note) return div().text_color(t.blocked).child(this.note);
+    return div().text_color(t.accent).font_bold().child(this.modeName());
+  }
+
+  // Vim's last line: the mode or the query being typed, and where the cursor is.
+  private status(t: Colors): Element {
+    const at = cursor();
+    return h_flex()
+      .h(20)
+      .px(10)
+      .gap(16)
+      .items_center()
+      .border_t_1()
+      .border_color(t.border)
+      .child(this.statusLeft(t))
+      .child(div().flex_1())
+      .when(Boolean(this.query) && !this.typing, (el) =>
+        el.child(
+          div()
+            .text_color(t.dim)
+            .child(`${this.dir > 0 ? '/' : '?'}${this.query}`),
+        ),
+      )
+      .when(Boolean(at), (el) =>
+        el.child(
+          div()
+            .text_color(t.muted)
+            .child(at ? cellText(at) : ''),
+        ),
+      );
+  }
+
   // Keys run one after another in a task of their own: each waits for the
   // selection it changed before the next one reads it.
   start(cx: Context): void {
@@ -392,26 +442,7 @@ export class CopyMode {
       });
   }
 
-  label(): string {
-    if (this.line) return 'COPY  V-LINE';
-    return this.selecting ? 'COPY  VISUAL' : 'COPY';
-  }
-
   body(t: Colors): Element {
-    if (this.typing)
-      return h_flex()
-        .px(10)
-        .py(6)
-        .gap(4)
-        .child(
-          div()
-            .text_color(t.accent)
-            .child(this.typing.dir > 0 ? '/' : '?'),
-        )
-        .child(div().text_color(t.foreground).child(this.typing.text))
-        .child(div().w(7).h(15).bg(t.accent));
-    return v_flex()
-      .child(hintLine(t, HINTS))
-      .when(this.note, (el) => el.child(div().px(10).pb(4).text_color(t.blocked).child(this.note)));
+    return v_flex().child(hintLine(t, HINTS)).child(this.status(t));
   }
 }

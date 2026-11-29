@@ -1,15 +1,38 @@
 // The ctrl-b overlay: a which-key hint that takes the keyboard. Prefix mode
 // runs one command and closes; resize and copy modes stay until Esc.
 import { h_flex, v_flex } from 'gpui-base';
-import { closeOverlay, focused, props, run } from 'herdr';
+import { closeOverlay, focused, layout, props, run } from 'herdr';
 import { div, } from 'gpui-kit';
 import { CopyMode } from "./copy.js";
-import { card, hintLine } from "./hint.js";
 import { colors } from "./colors.js";
+import { card, hintLine } from "./hint.js";
 import { cyclePane, editScrollback, newWorktree, openAttention, showSpaces } from "./actions.js";
-import { DIRECTIONS, keyName, prefixAction, PREFIX, } from "./logic.js";
+import { DIRECTIONS, keyName, tabInsets, prefixAction, PREFIX_GROUPS, } from "./logic.js";
 const STEP = 40;
-const COLUMNS = 4;
+// A popup is as tall as its content, up to mod.json's height, and as wide as
+// the window by mod.json, but 9px in from its top and left edges.
+const POPUP_INSET = 9;
+// When the layout can't tell where the terminals are, the card spans the window.
+const WINDOW = {
+    right: 0,
+    bottom: 0,
+    left: 0,
+};
+const TITLES = {
+    prefix: {
+        mode: 'PREFIX',
+        detail: 'ctrl-b',
+        help: 'esc · any other key closes',
+    },
+    resize: {
+        mode: 'RESIZE',
+        help: 'esc leaves',
+    },
+    copy: {
+        mode: 'COPY',
+        help: 'esc leaves',
+    },
+};
 const RESIZE_HINTS = [
     ['h j k l / ←↓↑→', `move border ${String(STEP)}px`],
     ['H J K L / shift', `${String(STEP * 3)}px`],
@@ -99,11 +122,6 @@ export class Overlay {
         this.copy = new CopyMode(term, close);
         this.copy.start(cx);
     }
-    label() {
-        if (this.copy)
-            return this.copy.label();
-        return this.mode === 'resize' ? 'RESIZE' : 'PREFIX  ctrl-b';
-    }
     body(t) {
         if (this.copy)
             return this.copy.body(t);
@@ -123,17 +141,30 @@ export class Overlay {
     }
     render() {
         const t = colors();
-        const help = this.mode === 'prefix' ? 'Esc · any other key closes' : 'Esc leaves';
-        return v_flex()
+        // Over the terminals, as wide as they are, on the status bar.
+        const root = layout();
+        const at = (root && tabInsets(root)) ?? WINDOW;
+        return (v_flex()
             .id('tui-overlay')
             .map((el) => (this.handle ? el.track_focus(this.handle) : el))
             .on_key_down((e, cx) => {
             cx.stop_propagation();
             this.key(e, cx);
         })
-            .size_full()
+            // A press beside the card closes it, as one outside the popup would.
+            .on_mouse_down('left', () => {
+            close();
+        })
+            .w_full()
+            .h(globalThis.window.viewport_size().height - POPUP_INSET - at.bottom)
+            // The popup clips what lies past its edges: with no sidebar, the card
+            // starts 9px in from the window's.
+            .pl(Math.max(0, at.left - POPUP_INSET))
+            .pr(at.right + POPUP_INSET)
             .justify_end()
-            .child(card(t, this.label(), help, this.body(t)));
+            .child(card(t, TITLES[this.mode], this.body(t)).on_mouse_down('left', (_e, cx) => {
+            cx.stop_propagation();
+        })));
     }
 }
 const resize = (k) => {
@@ -150,17 +181,17 @@ const resize = (k) => {
         });
 };
 const grid = (t) => {
-    const per = Math.ceil(PREFIX.length / COLUMNS);
-    const column = (i) => v_flex()
+    const column = ({ name, keys }) => v_flex()
         .flex_1()
         .min_w(0)
         .gap(1)
-        .children(PREFIX.slice(i * per, (i + 1) * per).map((b) => h_flex()
-        .gap(8)
+        .child(div().h(17).text_color(t.dim).child(`── ${name}`))
+        .children(keys.map((b) => h_flex()
+        .gap(6)
         .h(17)
         .items_center()
         .child(div()
-        .w(40)
+        .w(36)
         .flex_none()
         .text_color(b.skip ? t.dim : t.accent)
         .font_bold()
@@ -172,8 +203,9 @@ const grid = (t) => {
         .child(b.label))));
     return h_flex()
         .px(10)
-        .py(6)
+        .pt(4)
+        .pb(8)
         .gap(12)
         .items_start()
-        .children(Array.from({ length: COLUMNS }, (_, i) => column(i)));
+        .children(PREFIX_GROUPS.map((g) => column(g)));
 };
