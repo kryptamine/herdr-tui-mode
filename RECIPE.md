@@ -1,0 +1,132 @@
+# TUI mode
+
+The Herdr app made to work like the herdr TUI. `ctrl-b` opens a which-key
+hint at the bottom of the window and takes the next key the way the TUI's
+prefix does. Resize and copy modes stay open until Esc. The spaces sidebar is
+in the TUI style: a state icon, the space, its branch and git counts, and the
+topic in bold below. All of it is in the dark yellow-on-black Gruber Darker
+theme.
+
+![TUI mode](preview.png)
+
+Version 1.0.0, built and checked on herdr-app 0.1.18.
+
+## What you see
+
+Left to right, the layout is `main`'s with three changes:
+
+- **Sidebar, 268px.** Brand bar (46px), then the spaces list and the shipped
+  agents list at equal weight, then the footer (69px). The spaces list is this
+  mod's. Each space takes two rows:
+  - Row 1, 18px: a 14px state icon, the space name (bold `accent` when it is
+    shown), the branch in `muted` at 11.5px, and git counts: `↑n` in `done`,
+    `↓n` in `blocked`, `●n` dirty files in `working`.
+  - Row 2, 16px: the topic, 12px bold.
+
+  With remote machines, each machine is headed by a 20px `── name` line at
+  11px in `dim`. A worktree sits indented under its main checkout. The shown
+  space has a 2px `accent` left edge on `raised`. The row under the keyboard
+  cursor is `selected`. Rows drag to reorder within a machine, and a right
+  click opens the shipped space menu.
+
+- **Work column.** Tabs (42px), the pane area with no gaps and no radius, the
+  files/changes stack (368px), and the status bar (28px).
+- **Overlay.** A 760×250 frameless popup, 12px above the bottom edge. It is a
+  card with a 1px `accent` border and a 2px radius. A 22px `accent` header
+  shows the mode (`PREFIX  ctrl-b`, `RESIZE`, `COPY`, `COPY  VISUAL`,
+  `COPY  V-LINE`) with a hint on the right. Under it, key and label pairs:
+  the key bold in `accent`, the label in `muted`, at 12px. Prefix mode lays
+  them out in four columns.
+- **Theme** `gruber-darker-renaissance`: background `#000000`, text
+  `#d2d2cc`, accent `#efd45b`, subtext `#96a29c`, active row `#1e1e1e`.
+
+## How it behaves
+
+- **State icon:** the worst agent status in the space. Blocked `and done` are drawn in their theme color. Working is a braille spinner at 90ms in
+  `working`. Idle is `○`, and a space with no agent shows `·` in `dim`.
+- **Topic:** taken from the names of the space's agent panes, which
+  herdr-auto-title sets to `3 · <icon> repo › topic`. The text after the last
+  `›` is used, active tab first. Without an agent, it comes from an active
+  tab named `repo › topic`; otherwise row 2 is left out.
+- **Prefix (`ctrl-b`, then one key):**
+  - Tabs: `c` new, `n`/`p` next/previous, `1-9` select, `T` rename, `X` close.
+  - Panes: `v` splits right, `-` splits down. `h j k l` focus, `H J K L` swap.
+    `tab`/`shift-tab` cycle the shown tab's panes. `x` closes, `z` zooms,
+    `P` renames.
+  - Modes: `r` resize, `[` copy.
+  - Window: `b` toggles the sidebar. `g` opens the picker. `w` gives the
+    spaces list the keyboard (`j`/`k` or arrows move, Enter shows the space,
+    Esc goes back).
+  - Spaces: `N` new, `W` rename, `D` close (asks first). `G` opens the shipped
+    worktree dialog.
+  - Other: `s` settings, `?` all keys. `e` opens the focused terminal's
+    scrollback in `$EDITOR` in a new tab. `o` jumps to the latest blocked or
+    done agent.
+  - `q` and `R` are listed as skipped.
+  - Any other key, and Esc, closes the hint and does nothing. `ctrl-b` again
+    toggles it closed.
+- **Resize:** `h j k l` or the arrows move the border 40px, and with shift
+  120px. Esc, Enter or `q` leave.
+- **Copy mode**, vim-style on the terminal's selection:
+  - Move: `h j k l`; `w b e` and `W B E` by word; `{ }` by paragraph;
+    `0 ^ $` to the line's ends; `g G` to the top and end.
+  - Page: `PgUp PgDn`, `ctrl-b ctrl-f`, and `ctrl-u ctrl-d` by half a page.
+  - Select and copy: `v`/Space starts a selection, `V` selects lines.
+    `y`/Enter copies and leaves.
+  - Search: `/` and `?` search forward and back, smartcase; `n`/`N` repeat.
+  - `q`/Esc leave. Leaving without a copy clears the selection.
+
+## Built from
+
+- `mods/tui/`, one mod with two roles picked by props. `{overlay}` is the
+  `mod.open:tui` popup, and `{view: "spaces"}` is the sidebar list.
+  `mod.json` sets `place: "none"`, `focusable: true`, the popup's size, and a
+  palette entry "TUI prefix (ctrl-b)".
+- `layouts/tui.json`: a clone of `main` (0.1.18) whose spaces block is
+  `{mod: "tui", props: {view: "spaces"}}`. Its theme is
+  `gruber-darker-renaissance`, with 1px `border` dividers and
+  `terminal_padding [4, 6]`. Shipped mods it uses: `workspace-chrome`,
+  `agents`, `tabs`, `pane`, `files`, `changes`, `workspace-status`, and from
+  keys `picker` and `worktree`.
+- `themes/gruber-darker-renaissance.json`: the theme the layout names.
+- `keys.json`: `"ctrl-b": "mod.open:tui"` in `global` and `terminal`.
+- Herdr calls: `spaces`, `panes`, `agents`, `focused`, `run` (`tab.*`,
+  `pane.*`, `space.*`, `layout.toggle`, `terminal.select`,
+  `terminal.adjust_selection`, `terminal.copy`, `terminal.clear_selection`,
+  `agent.focus`), `openOverlay`, `closeOverlay`, `exec`, and the repo watch
+  the shipped `spaces` mod uses.
+- Programs it runs: `git` (status, rev-parse, ahead/behind) in each space's
+  folder; `hc read <terminal> --lines 100000` for copy mode and `prefix+e`;
+  `$EDITOR` (or `vi`) on a temp file from `mktemp`. It makes no network
+  calls and reads no files outside its folder, apart from that temp file.
+- The source is TypeScript in `src/tui/`. `mods/tui/*.js` is its `tsc` build,
+  which is what the app loads.
+
+## Watch out
+
+- `ctrl-b` is taken from shells, where it is readline's back-char.
+- The app closes a popup on Esc itself. In copy mode, Esc can't first clear the
+  selection; the mod clears it when the popup closes.
+- Prefix keys match the typed character. With a non-Latin input source,
+  letters arrive in that script and close the hint.
+- Copy mode reads text through `hc read`, whose history differs from the
+  app's. Rows are lined up at the program's cursor on entry, which is assumed
+  to be on the last line with text. Wide characters shift columns.
+  `focused().selection` lags each command by a few ms, so the mod waits for
+  it to settle.
+- The app has no store for `$topic`: it exists only as pane names, from
+  herdr-auto-title. Without that integration, row 2 is mostly empty.
+- `place: "none"` keeps the mod out of other layouts. It appears only where
+  `tui.json` puts it, or as the popup.
+
+## Done when
+
+- `herdr-app check mods/tui` passes, and after `layout.switch {name: "tui"}`
+  `herdr-app status` lists no errors.
+- `ctrl-b` in a terminal shows the hint. `v` splits the pane and closes the
+  hint, and an unknown key closes it with no effect.
+- `ctrl-b r`, then `l`, moves a border 40px. Esc leaves.
+- `ctrl-b [`, then `v`, `w`, `y`, copies a word to the clipboard.
+- Each space shows its branch. A repo with an uncommitted file shows `●1`, and
+  a running agent spins in its space's row.
+- `ctrl-b w`, then `j`, Enter, shows the next space.
