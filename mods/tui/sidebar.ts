@@ -1,7 +1,6 @@
-// The TUI's spaces sidebar: row 1 is the state icon, space, branch and
-// ahead/behind/dirty; row 2 is $topic, bold. Ordering, worktree nesting and
-// drag reorder are cloned from the shipped `spaces` mod. prefix+w gives it the
-// keyboard: j/k or arrows move, Enter shows that space, Esc goes back.
+// The TUI's spaces sidebar: state icon, space, branch, ahead/behind/dirty over
+// a bold $topic; ordering, nesting and drag as in the shipped `spaces` mod.
+// prefix+w: j/k or arrows move, Enter shows that space, Esc goes back.
 
 import { h_flex, ScrollHandle, v_flex } from 'gpui-base';
 import {
