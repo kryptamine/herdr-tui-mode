@@ -25,14 +25,16 @@ export class SelectionSync {
     // Only the end moves while the start holds: a reselect would flash.
     send(now, target) {
         const keep = now && sameCell(now.start, target.start);
-        if (!keep)
+        if (!keep) {
             run('terminal.select', {
                 terminal: this.term,
                 at: target.start,
             });
+        }
         const steps = path(keep ? now.end : target.start, target.end, this.cols);
-        for (const direction of steps)
+        for (const direction of steps) {
             this.adjust(direction);
+        }
     }
     adjust(direction) {
         run('terminal.adjust_selection', {
@@ -43,8 +45,9 @@ export class SelectionSync {
     async land(cx, target) {
         for (let t = 0; t < LAND_MS; t += POLL_MS) {
             const now = shown();
-            if (now && sameSpan(now, target))
+            if (now && sameSpan(now, target)) {
                 return true;
+            }
             await cx.sleep(POLL_MS);
         }
         return false;
@@ -52,14 +55,16 @@ export class SelectionSync {
     // An adjust keeps its end in view, a select doesn't: scroll after one.
     reveal(row) {
         const scroll = panes().find((p) => p.terminal === this.term)?.scroll;
-        if (!scroll)
+        if (!scroll) {
             return;
+        }
         const lines = scrollBy(row, scroll.offset, scroll.len);
-        if (lines)
+        if (lines) {
             run('terminal.scroll', {
                 terminal: this.term,
                 lines,
             });
+        }
     }
     want(target) {
         this.target = target;
@@ -80,8 +85,9 @@ export class SelectionSync {
             const { target } = this;
             const now = shown();
             if (!target || (now && sameSpan(now, target))) {
-                for (const resolve of this.idle.splice(0))
+                for (const resolve of this.idle.splice(0)) {
                     resolve();
+                }
                 await new Promise((resolve) => {
                     this.wake = resolve;
                 });
@@ -91,8 +97,9 @@ export class SelectionSync {
             this.send(now, target);
             const reached = await this.land(cx, target);
             const actual = shown();
-            if (reached)
+            if (reached) {
                 this.reveal(target.end.row);
+            }
             // Taking the app's span as the target stops a retry of what can't land.
             else if (actual && this.target === target) {
                 this.target = actual;

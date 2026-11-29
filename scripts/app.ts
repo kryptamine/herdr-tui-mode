@@ -19,8 +19,10 @@ export const refreshTypes = (): void => {
   const from = path.join(APP_HOME, 'mods/tui/gpui-kit.d.ts');
   const to = path.join(REPO, 'types/gpui-kit.d.ts');
   if (!existsSync(from)) {
-    if (!existsSync(to))
+    if (!existsSync(to)) {
       throw new Error(`no ${from}: open the app once, or copy any mod's gpui-kit.d.ts to ${to}`);
+    }
+
     return;
   }
 
@@ -36,20 +38,29 @@ const readKeys = (file: string): Keys => JSON.parse(readFileSync(file, 'utf8')) 
 // person already bound stays theirs.
 export const ensureKeys = (): void => {
   const file = path.join(APP_HOME, 'keys.json');
-  if (!existsSync(file)) return;
+  if (!existsSync(file)) {
+    return;
+  }
+
   const keys = readKeys(file);
   const wanted = Object.entries(readKeys(path.join(REPO, 'keys.json')));
   const added: string[] = [];
   for (const [section, actions] of wanted) {
     const bindings = (keys[section] ??= {});
     for (const [key, action] of Object.entries(actions)) {
-      if (Object.hasOwn(bindings, key)) continue;
+      if (Object.hasOwn(bindings, key)) {
+        continue;
+      }
+
       bindings[key] = action;
       added.push(`${section}.${key} → ${action}`);
     }
   }
 
-  if (added.length === 0) return;
+  if (added.length === 0) {
+    return;
+  }
+
   writeFileSync(file, `${JSON.stringify(keys, undefined, 2)}\n`);
   console.log(`[sync] keys.json: ${added.join(', ')}`);
 };

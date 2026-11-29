@@ -42,6 +42,8 @@ if (WATCHING) {
   watch(path.dirname(LAYOUT), later);
   watch(path.dirname(THEME), later);
   console.log('[sync] watching mods/tui, layouts/ and themes/ (ctrl-c to stop)');
-} else syncAll();
+} else {
+  syncAll();
+}
 
 ensureKeys();

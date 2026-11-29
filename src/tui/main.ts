@@ -20,8 +20,14 @@ type RoleProps = {
 };
 
 const pick = (p: RoleProps): Role | undefined => {
-  if (p.overlay) return new Overlay();
-  if (p.view === 'spaces') return new Sidebar();
+  if (p.overlay) {
+    return new Overlay();
+  }
+
+  if (p.view === 'spaces') {
+    return new Sidebar();
+  }
+
   return undefined;
 };
 

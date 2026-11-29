@@ -38,7 +38,10 @@ export const parseWhere = (key: string): [string | null, string] =>
 const base = (path: string): string => path.split('/').findLast(Boolean) ?? path;
 
 const repoName = (common: string): string => {
-  if (common.endsWith('/.git')) return base(common.slice(0, -5));
+  if (common.endsWith('/.git')) {
+    return base(common.slice(0, -5));
+  }
+
   const own = base(common);
   return own === '.bare' ? base(common.slice(0, -own.length - 1)) : own.replace(/\.git$/, '');
 };
@@ -48,7 +51,10 @@ const repoName = (common: string): string => {
 const settle = async (...runs: Promise<ExecResult>[]): Promise<ExecResult[]> => {
   const done = await Promise.allSettled(runs);
   const failed = done.find((d) => d.status === 'rejected');
-  if (failed) throw failed.reason;
+  if (failed) {
+    throw failed.reason;
+  }
+
   return done.flatMap((d) => (d.status === 'fulfilled' ? [d.value] : []));
 };
 
@@ -59,7 +65,10 @@ const NO_RESULT: ExecResult = {
 };
 
 const counts = (r: ExecResult): [number, number] => {
-  if (r.code !== 0) return [0, 0];
+  if (r.code !== 0) {
+    return [0, 0];
+  }
+
   const [ahead = 0, behind = 0] = r.stdout.trim().split(/\s+/).map(Number);
   return [ahead, behind];
 };

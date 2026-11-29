@@ -28,11 +28,13 @@ const cellText = (c) => `L${String(c.row + 1)}:C${String(c.col + 1)}`;
 // The terminal's width, which the app doesn't give a mod.
 const terminalCols = async (term) => {
     const r = await exec('hc', ['get', term, '--json']);
-    if (r.code !== 0)
+    if (r.code !== 0) {
         return undefined;
+    }
     const info = JSON.parse(r.stdout);
-    if (typeof info !== 'object' || info === null || !('cols' in info))
+    if (typeof info !== 'object' || info === null || !('cols' in info)) {
         return undefined;
+    }
     const { cols } = info;
     return typeof cols === 'number' && cols > 0 ? cols : undefined;
 };
@@ -41,8 +43,9 @@ const terminalCols = async (term) => {
 const cursorCell = async (cx, term) => {
     const before = JSON.stringify(focused()?.selection);
     run('terminal.select', { terminal: term });
-    for (let i = 0; i < 30 && JSON.stringify(focused()?.selection) === before; i++)
+    for (let i = 0; i < 30 && JSON.stringify(focused()?.selection) === before; i++) {
         await cx.sleep(10);
+    }
     return focused()?.selection?.start;
 };
 export class CopyMode {
@@ -73,16 +76,18 @@ export class CopyMode {
     // where it stopped. A line span's end is always reachable.
     reconcile(end) {
         const s = this.state;
-        if (s && s.mode !== 'line')
+        if (s && s.mode !== 'line') {
             this.state = {
                 ...s,
                 cursor: end,
             };
+        }
     }
     grid() {
         const scroll = panes().find((p) => p.terminal === this.term)?.scroll;
-        if (!scroll)
+        if (!scroll) {
             throw new Error(`no scroll for ${this.term}`);
+        }
         return {
             rows: scroll.total,
             cols: this.cols,
@@ -90,16 +95,18 @@ export class CopyMode {
         };
     }
     show() {
-        if (this.state)
+        if (this.state) {
             this.sync?.want(span(this.state, this.grid()));
+        }
     }
     act(action) {
         const previous = this.chain;
         this.chain = (async () => {
             await previous;
             try {
-                if (!this.state)
+                if (!this.state) {
                     return;
+                }
                 this.state = await action(this.state);
                 this.show();
             }
@@ -121,8 +128,9 @@ export class CopyMode {
         switch (k) {
             case 'escape': {
                 return (s) => {
-                    if (s.mode === 'normal')
+                    if (s.mode === 'normal') {
                         this.leave();
+                    }
                     return {
                         ...s,
                         mode: 'normal',
@@ -156,10 +164,12 @@ export class CopyMode {
             }
         }
         const direction = MOVES[k];
-        if (direction)
+        if (direction) {
             return (s) => this.move(s, direction);
-        if (isMotion(k))
+        }
+        if (isMotion(k)) {
             return (s) => this.textMotion(s, k);
+        }
         return undefined;
     }
     reverse() {
@@ -191,8 +201,9 @@ export class CopyMode {
     }
     async search(s, dir) {
         const { query } = this;
-        if (!query)
+        if (!query) {
             return s;
+        }
         const hit = await this.onText(s.cursor, (lines, at) => find(lines, at, query, dir));
         this.note = hit ? '' : `not found: ${query}`;
         return goTo(s, hit);
@@ -213,22 +224,25 @@ export class CopyMode {
             typing.text = typing.text.slice(0, -1);
             return;
         }
-        if (e.key_char && !e.modifiers.control && !e.modifiers.platform)
+        if (e.key_char && !e.modifiers.control && !e.modifiers.platform) {
             typing.text += e.key_char;
+        }
     }
     // The terminal's history and screen, one string per row, and what to add to
     // a line's index to get the app's row. See AGENTS.local.md on why rows are
     // lined up at the cursor; on the alternate screen they match as they are.
     async text() {
         const r = await exec('hc', ['read', this.term, '--lines', '100000']);
-        if (r.code !== 0)
+        if (r.code !== 0) {
             return {
                 lines: [],
                 offset: 0,
             };
+        }
         const lines = r.stdout.split('\n');
-        while (lines.length > 1 && !lines.at(-1)?.trim())
+        while (lines.length > 1 && !lines.at(-1)?.trim()) {
             lines.pop();
+        }
         const history = panes().find((p) => p.terminal === this.term)?.scroll;
         return {
             lines,
@@ -249,15 +263,17 @@ export class CopyMode {
     }
     statusLeft(t) {
         const { typing } = this;
-        if (typing)
+        if (typing) {
             return h_flex()
                 .child(div()
                 .text_color(t.accent)
                 .child(typing.dir > 0 ? '/' : '?'))
                 .child(div().text_color(t.foreground).child(typing.text))
                 .child(div().w(7).h(15).bg(t.accent));
-        if (this.note)
+        }
+        if (this.note) {
             return div().text_color(t.blocked).child(this.note);
+        }
         return div()
             .text_color(t.accent)
             .font_bold()
@@ -311,8 +327,9 @@ export class CopyMode {
     // The app closes a popup on Esc without asking the mod: leave no selection
     // behind unless it was copied.
     onClosed() {
-        if (!this.copied)
+        if (!this.copied) {
             run('terminal.clear_selection', { terminal: this.term });
+        }
     }
     key(e, k) {
         if (this.typing) {
@@ -328,8 +345,9 @@ export class CopyMode {
             return;
         }
         const action = this.action(k);
-        if (!action)
+        if (!action) {
             return;
+        }
         this.note = '';
         this.act(action);
     }
