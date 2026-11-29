@@ -812,6 +812,29 @@ export const worstStatus = (
   return best;
 };
 
+// ---- Sidebar folds ----
+
+// A row as folding sees it: its machine, and the repository whose main
+// checkout it is nested under, when it is a worktree drawn there.
+export type Foldable = {
+  machine: string | null;
+  under: string | undefined;
+};
+
+// This computer has no machine name.
+export const machineKey = (m: string | null): string => m ?? '';
+
+// The rows left on screen: none of a folded machine, and no nested worktree
+// of a folded repository.
+export const unfolded = <T extends Foldable>(
+  rows: readonly T[],
+  machines: ReadonlySet<string>,
+  repos: ReadonlySet<string>,
+): T[] =>
+  rows.filter(
+    (r) => !machines.has(machineKey(r.machine)) && (r.under === undefined || !repos.has(r.under)),
+  );
+
 // The topic part of a herdr-auto-title name ("3 · <icon> repo › topic"):
 // without the place number, the leading icon, and anything before the last ›.
 export const topicFromName = (name: string | null | undefined): string | undefined => {

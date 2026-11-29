@@ -608,6 +608,11 @@ export const worstStatus = (statuses) => {
     }
     return best;
 };
+// This computer has no machine name.
+export const machineKey = (m) => m ?? '';
+// The rows left on screen: none of a folded machine, and no nested worktree
+// of a folded repository.
+export const unfolded = (rows, machines, repos) => rows.filter((r) => !machines.has(machineKey(r.machine)) && (r.under === undefined || !repos.has(r.under)));
 // The topic part of a herdr-auto-title name ("3 · <icon> repo › topic"):
 // without the place number, the leading icon, and anything before the last ›.
 export const topicFromName = (name) => {
