@@ -1,6 +1,7 @@
 # AGENTS.md
 
-A Herdr app mod in TypeScript. README.md has the layout and the commands.
+A Herdr app mod in TypeScript. README.md says what it is;
+docs/development.md has the layout and the commands.
 
 ## Language
 
