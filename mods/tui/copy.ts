@@ -9,6 +9,11 @@ import { halfPage } from './actions.ts';
 import { type Colors } from './colors.ts';
 import { DIRECTIONS, find, isMotion, motion, type Cell, type Motion } from './logic.ts';
 
+type Selection = {
+  start: Cell;
+  end: Cell;
+};
+
 type Job = (cx: AsyncContext) => Promise<void>;
 
 type Query = {
@@ -57,12 +62,7 @@ const now =
     return Promise.resolve();
   };
 
-const selection = ():
-  | {
-      start: Cell;
-      end: Cell;
-    }
-  | undefined => focused()?.selection ?? undefined;
+const selection = (): Selection | undefined => focused()?.selection ?? undefined;
 
 const cursor = (): Cell | undefined => selection()?.end;
 

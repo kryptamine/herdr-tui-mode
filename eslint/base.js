@@ -8,7 +8,7 @@ import importX from 'eslint-plugin-import-x';
 import checkFile from 'eslint-plugin-check-file';
 import perfectionist from 'eslint-plugin-perfectionist';
 
-import { repoRoot } from './shared.js';
+import { namedUnionMembers, repoRoot } from './shared.js';
 
 // What every file is held to, whichever project it is in.
 export default [
@@ -51,6 +51,10 @@ export default [
       // complexity is not measured beside it: `?.` and `??` each count as a
       // branch, so it scores a flat block of defaults like a thicket.
       'sonarjs/cognitive-complexity': ['error', 12],
+      // A function is held far lower by the named type its parameters take, so
+      // this is a constructor's: a class asking for more is split along what it
+      // does.
+      'max-params': ['error', { max: 12 }],
       // @typescript-eslint/no-deprecated reports the same, at a fifth of the
       // cost.
       'sonarjs/deprecation': 'off',
@@ -74,11 +78,13 @@ export default [
         'error',
         { allowExpressions: true, allowTypedFunctionExpressions: true },
       ],
+      'no-restricted-syntax': ['error', namedUnionMembers],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
-      // Node's own, then packages, then what sits beside the file. Inside a group the shorter import comes first, so one of a single
+      // Node's own, then packages, then what sits beside the file. Inside a
+      // group the shorter import comes first, so one of a single
       // name never sits below one of many.
       'import-x/order': 'off',
       'perfectionist/sort-imports': [

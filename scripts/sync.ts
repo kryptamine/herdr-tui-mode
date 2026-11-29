@@ -26,16 +26,12 @@ const syncAll = (): void => {
 if (WATCHING) {
   refreshTypes();
   mkdirSync(DIST, { recursive: true });
-  const tsc = spawn(
+  // ctrl-c reaches tsc too: it shares the terminal's process group.
+  spawn(
     path.join(REPO, 'node_modules/.bin/tsc'),
     ['-p', SOURCE, '--watch', '--preserveWatchOutput'],
     { stdio: 'inherit' },
   );
-
-  process.on('SIGINT', () => {
-    tsc.kill();
-    process.exit(0);
-  });
 
   let timer: NodeJS.Timeout | undefined;
   const later = (): void => {

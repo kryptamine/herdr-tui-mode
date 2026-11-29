@@ -1,7 +1,21 @@
+import globals from 'globals';
+import n from 'eslint-plugin-n';
 import tseslint from 'typescript-eslint';
 
-// What is no source of the mod: a tool's config.
+// What is no source of the mod: the build's scripts and a tool's config.
 export default [
+  {
+    // The build runs in Node, which runs the TypeScript itself.
+    files: ['scripts/**/*.ts', 'eslint/*.js', '*.config.js'],
+    extends: [n.configs['flat/recommended-module']],
+    languageOptions: { globals: globals.node },
+    rules: {
+      // eslint-plugin-n resolves no TypeScript import; import-x/no-unresolved
+      // is the check that does.
+      'n/no-missing-import': 'off',
+    },
+  },
+
   {
     // A config is the call its tool asks for, `export default defineConfig(…)`,
     // and that call is the side effect the rule names.

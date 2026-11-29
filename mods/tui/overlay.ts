@@ -15,8 +15,16 @@ import {
 import { CopyMode } from './copy.ts';
 import { card, hintLine } from './hint.ts';
 import { colors, type Colors } from './colors.ts';
-import { DIRECTIONS, keyName, prefixAction, PREFIX, type PrefixAction } from './logic.ts';
 import { cyclePane, editScrollback, newWorktree, openAttention, showSpaces } from './actions.ts';
+import {
+  DIRECTIONS,
+  keyName,
+  prefixAction,
+  PREFIX,
+  type CloseAction,
+  type ModeAction,
+  type PrefixAction,
+} from './logic.ts';
 
 type Mode = 'prefix' | 'resize' | 'copy';
 
@@ -40,17 +48,7 @@ const close = (): void => {
   closeOverlay(overlayId());
 };
 
-const runOnce = (
-  act: Exclude<
-    PrefixAction,
-    | {
-        close: true;
-      }
-    | {
-        mode: unknown;
-      }
-  >,
-): void => {
+const runOnce = (act: Exclude<PrefixAction, CloseAction | ModeAction>): void => {
   if ('run' in act) {
     run(...act.run);
     return;
