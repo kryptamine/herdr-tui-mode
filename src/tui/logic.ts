@@ -995,17 +995,39 @@ export type BarTab = {
   named: boolean;
 };
 
-// A tab's name beside its number, or none for a tab nobody named. A
-// herdr-auto-title name ("1 · <icon> name") loses its own number and icon.
-export const tabTitle = (t: BarTab): string | undefined => {
+export type TabTitle = {
+  icon?: string;
+  name?: string;
+};
+
+// What a tab shows beside its number: nothing for a tab nobody named. A
+// herdr-auto-title name ("1 · <icon> name") loses its own number, and its
+// Nerd Font icon is drawn apart, in a font that has it.
+export const tabTitle = (t: BarTab): TabTitle => {
   if (!t.named) {
-    return undefined;
+    return {};
   }
 
-  const name = t.name
-    .replace(/^\s*\d+\s*·\s*/, '')
-    .replace(/^[^\p{L}\p{N}[(~]+/u, '')
-    .trim();
+  const rest = t.name.replace(/^\s*\d+\s*·\s*/, '');
+  const icon = /^[^\p{L}\p{N}[(~\s]+/u.exec(rest)?.[0];
+  const name = rest.slice(icon?.length ?? 0).trim();
+  return {
+    ...(icon && { icon }),
+    ...(name && name !== String(t.index) && { name }),
+  };
+};
 
-  return name && name !== String(t.index) ? name : undefined;
+const isNerd = (f: string | undefined): f is string => Boolean(f && /nerd font/i.test(f));
+
+// A Nerd Font for the icons: the app's own font if it is one, else any the
+// machine has, the proportional build first.
+export const nerdFont = (
+  preferred: readonly (string | undefined)[],
+  available: readonly string[],
+): string | undefined => {
+  return (
+    preferred.find(isNerd) ??
+    available.find((f) => isNerd(f) && !/mono$/i.test(f)) ??
+    available.find(isNerd)
+  );
 };

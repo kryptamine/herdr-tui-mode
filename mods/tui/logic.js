@@ -708,15 +708,26 @@ export const barLead = (root, lights) => {
     const width = sidebar && !sidebar.hidden ? (sidebar.size?.px ?? 0) : 0;
     return Math.max(width, lights ? TRAFFIC_LIGHTS : 0);
 };
-// A tab's name beside its number, or none for a tab nobody named. A
-// herdr-auto-title name ("1 · <icon> name") loses its own number and icon.
+// What a tab shows beside its number: nothing for a tab nobody named. A
+// herdr-auto-title name ("1 · <icon> name") loses its own number, and its
+// Nerd Font icon is drawn apart, in a font that has it.
 export const tabTitle = (t) => {
     if (!t.named) {
-        return undefined;
+        return {};
     }
-    const name = t.name
-        .replace(/^\s*\d+\s*·\s*/, '')
-        .replace(/^[^\p{L}\p{N}[(~]+/u, '')
-        .trim();
-    return name && name !== String(t.index) ? name : undefined;
+    const rest = t.name.replace(/^\s*\d+\s*·\s*/, '');
+    const icon = /^[^\p{L}\p{N}[(~\s]+/u.exec(rest)?.[0];
+    const name = rest.slice(icon?.length ?? 0).trim();
+    return {
+        ...(icon && { icon }),
+        ...(name && name !== String(t.index) && { name }),
+    };
+};
+const isNerd = (f) => Boolean(f && /nerd font/i.test(f));
+// A Nerd Font for the icons: the app's own font if it is one, else any the
+// machine has, the proportional build first.
+export const nerdFont = (preferred, available) => {
+    return (preferred.find(isNerd) ??
+        available.find((f) => isNerd(f) && !/mono$/i.test(f)) ??
+        available.find(isNerd));
 };

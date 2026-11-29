@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { barLead, tabTitle, TRAFFIC_LIGHTS, type LayoutNode } from '../logic.ts';
+import { barLead, nerdFont, tabTitle, TRAFFIC_LIGHTS, type LayoutNode } from '../logic.ts';
 
 const tab = (index: number, name: string, named = true): Parameters<typeof tabTitle>[0] => ({
   index,
@@ -9,17 +9,29 @@ const tab = (index: number, name: string, named = true): Parameters<typeof tabTi
   named,
 });
 
-// Auto-titled tabs carry their number and icon already: the bar shows each once.
-test('tab label drops an auto-title number and icon', () => {
-  assert.equal(tabTitle(tab(1, '1 · \u{F489} Shell')), 'Shell');
-  assert.equal(tabTitle(tab(3, '3 · \u{F07C} satretdinov.dev')), 'satretdinov.dev');
-  assert.equal(tabTitle(tab(2, 'api › tests')), 'api › tests');
-  assert.equal(tabTitle(tab(4, '~')), '~');
+// Auto-titled tabs carry their number already: the bar shows it once, and
+// keeps the icon apart so it can be drawn in a Nerd Font.
+test('tab title splits an auto-title name into icon and name', () => {
+  assert.deepEqual(tabTitle(tab(1, '1 · \u{F120} Shell')), {
+    icon: '\u{F120}',
+    name: 'Shell',
+  });
+
+  assert.deepEqual(tabTitle(tab(2, 'api › tests')), { name: 'api › tests' });
+  assert.deepEqual(tabTitle(tab(4, '~')), { name: '~' });
+  assert.deepEqual(tabTitle(tab(2, '2 · \u{F120}')), { icon: '\u{F120}' });
 });
 
 test('an unnamed tab has no title beside its number', () => {
-  assert.equal(tabTitle(tab(2, '2', false)), undefined);
-  assert.equal(tabTitle(tab(2, '2 · \u{F489}')), undefined);
+  assert.deepEqual(tabTitle(tab(2, '2', false)), {});
+  assert.deepEqual(tabTitle(tab(3, '3')), {});
+});
+
+test('icons take the app font if it is a Nerd Font, else one the machine has', () => {
+  const fonts = ['Menlo', 'JetBrainsMono Nerd Font Mono', 'JetBrainsMono Nerd Font'];
+  assert.equal(nerdFont(['Hack Nerd Font'], fonts), 'Hack Nerd Font');
+  assert.equal(nerdFont(['Monaspace Neon', undefined], fonts), 'JetBrainsMono Nerd Font');
+  assert.equal(nerdFont(['Menlo'], ['Menlo']), undefined);
 });
 
 const layout = (hidden: boolean, px: number): LayoutNode => ({
