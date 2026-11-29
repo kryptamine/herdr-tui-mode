@@ -1,7 +1,7 @@
 // Copy mode: the app's terminal selection driven from the keyboard, vim-style.
 
 import { h_flex, v_flex } from 'gpui-base';
-import { exec, focused, panes, run } from 'herdr';
+import { exec, focused, notify, panes, run } from 'herdr';
 import { div, type AsyncContext, type Context, type Element, type KeyEvent } from 'gpui-kit';
 
 import { hintLine } from './hint.ts';
@@ -211,7 +211,17 @@ export class CopyMode {
   }
 
   private yank(): void {
-    if (this.selecting) run('terminal.copy');
+    const s = selection();
+    if (s && this.selecting) {
+      run('terminal.copy');
+      const lines = Math.abs(s.end.row - s.start.row) + 1;
+      notify({
+        title: 'Copied to clipboard',
+        body: lines === 1 ? '1 line' : `${String(lines)} lines`,
+        level: 'success',
+      });
+    }
+
     this.copied = true;
     this.leave();
   }

@@ -82,7 +82,8 @@ Left to right, the layout is `main`'s with three changes:
     `0 ^ $` to the line's ends; `g G` to the top and end.
   - Page: `PgUp PgDn`, `ctrl-b ctrl-f`, and `ctrl-u ctrl-d` by half a page.
   - Select and copy: `v`/Space starts a selection, `V` selects whole lines
-    (again leaves it; `v` turns it charwise). `y`/Enter copies and leaves.
+    (again leaves it; `v` turns it charwise). `y`/Enter copies, says so in
+    a toast with the line count, and leaves.
     A held key's repeats run as one batch, so nothing queues up.
   - Search: `/` and `?` search forward and back, smartcase; `n`/`N` repeat.
   - `q`/Esc leave. Leaving without a copy clears the selection.
