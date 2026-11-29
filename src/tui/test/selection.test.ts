@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { lineSpan, walk, type Cell } from '../logic.ts';
+import { lineSpan, step, walk, type Cell } from '../logic.ts';
 
 const at = (row: number, col: number): Cell => ({
   row,
@@ -36,4 +36,29 @@ test('lineSpan up starts at the anchor line end and ends at a line start', () =>
     at: at(3, 40),
     steps: ['up', 'up', 'line_start'],
   });
+});
+
+const grid = {
+  rows: 10,
+  cols: 20,
+  page: 4,
+};
+
+test('step moves by the count and stays on the grid', () => {
+  assert.deepEqual(step(at(5, 5), 'down', 3, grid), at(8, 5));
+  assert.deepEqual(step(at(5, 5), 'down', 9, grid), at(9, 5));
+  assert.deepEqual(step(at(5, 1), 'left', 3, grid), at(5, 0));
+  assert.deepEqual(step(at(5, 18), 'right', 3, grid), at(5, 19));
+  assert.deepEqual(step(at(5, 5), 'page_up', 1, grid), at(1, 5));
+});
+
+// The app's line_end goes to the last column, not the text's end.
+test('step to a line end is the last column', () => {
+  assert.deepEqual(step(at(2, 3), 'line_end', 1, grid), at(2, 19));
+  assert.deepEqual(step(at(2, 3), 'line_start', 1, grid), at(2, 0));
+});
+
+test('step leaves home and end to the app', () => {
+  assert.equal(step(at(2, 3), 'home', 1, grid), undefined);
+  assert.equal(step(at(2, 3), 'end', 1, grid), undefined);
 });

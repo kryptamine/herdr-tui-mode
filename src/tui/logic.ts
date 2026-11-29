@@ -334,6 +334,64 @@ export const lineSpan = (
   };
 };
 
+export type Grid = {
+  rows: number;
+  cols: number;
+  page: number;
+};
+
+const clamp = (n: number, max: number): number => Math.min(Math.max(n, 0), max);
+
+// Where a move lands, worked out here so the cursor jumps there in one select
+// (no adjust-then-collapse flash); undefined for one the app must walk.
+export const step = (at: Cell, direction: string, times: number, grid: Grid): Cell | undefined => {
+  const row = (by: number): Cell => ({
+    row: clamp(at.row + by * times, grid.rows - 1),
+    col: at.col,
+  });
+
+  const col = (to: number): Cell => ({
+    row: at.row,
+    col: clamp(to, grid.cols - 1),
+  });
+
+  switch (direction) {
+    case 'left': {
+      return col(at.col - times);
+    }
+
+    case 'right': {
+      return col(at.col + times);
+    }
+
+    case 'up': {
+      return row(-1);
+    }
+
+    case 'down': {
+      return row(1);
+    }
+
+    case 'page_up': {
+      return row(-grid.page);
+    }
+
+    case 'page_down': {
+      return row(grid.page);
+    }
+
+    case 'line_start': {
+      return col(0);
+    }
+
+    case 'line_end': {
+      return col(grid.cols - 1);
+    }
+  }
+
+  return undefined;
+};
+
 // ---- Copy-mode motions over the terminal's text (rows as strings) ----
 
 export type Motion = 'w' | 'b' | 'e' | 'W' | 'B' | 'E' | '{' | '}';

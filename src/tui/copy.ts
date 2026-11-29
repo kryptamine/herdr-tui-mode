@@ -13,8 +13,10 @@ import {
   isMotion,
   lineSpan,
   motion,
+  step,
   walk,
   type Cell,
+  type Grid,
   type Motion,
 } from './logic.ts';
 
@@ -91,6 +93,22 @@ const cursor = (): Cell | undefined => selection()?.end;
 
 const cellText = (c: Cell): string => `L${String(c.row + 1)}:C${String(c.col + 1)}`;
 
+// V-line keeps whole lines, so a move along a line changes nothing.
+const ALONG_LINE = new Set(['left', 'right', 'line_start', 'line_end']);
+
+const same = (a: Cell, b: Cell): boolean => a.row === b.row && a.col === b.col;
+
+// The terminal's width, which the app doesn't tell a mod.
+const terminalCols = async (term: string): Promise<number | undefined> => {
+  const r = await exec('hc', ['get', term, '--json']);
+  if (r.code !== 0) return undefined;
+  const { cols } = JSON.parse(r.stdout) as {
+    cols?: number;
+  };
+
+  return cols;
+};
+
 const snapshot = (): string => JSON.stringify(selection());
 
 const adjustStep = (direction: string): Step => [
@@ -111,6 +129,7 @@ export class CopyMode {
   private cursorRow: number | undefined;
   // V's anchor row, and its line's last cell: the start when going up.
   private lineAnchor: Cell | undefined;
+  private cols: number | undefined;
   private readonly jobs: Entry[] = [];
   private wake: (() => void) | undefined;
   private readonly term: string;
@@ -287,6 +306,22 @@ export class CopyMode {
     const anchor = this.lineAnchor;
     if (!anchor) return;
     const { at, steps } = lineSpan(anchor, row);
+    const s = selection();
+    // Still on the anchor's side: only the end moves, nothing flashes.
+    if (s && same(s.start, at)) {
+      const col = row >= anchor.row ? anchor.col : 0;
+      if (s.end.row === row && s.end.col === col) return;
+      await this.adjust(cx, [
+        ...walk(s.end, {
+          row,
+          col: s.end.col,
+        }),
+        steps.at(-1) ?? 'line_end',
+      ]);
+
+      return;
+    }
+
     await this.apply(cx, [
       [
         'terminal.select',
@@ -389,7 +424,38 @@ export class CopyMode {
     else if (!this.selecting) await this.collapse(cx);
   }
 
+  private grid(): Grid | undefined {
+    const scroll = panes().find((p) => p.terminal === this.term)?.scroll;
+    if (!scroll || !this.cols) return undefined;
+    return {
+      rows: scroll.total,
+      cols: this.cols,
+      page: scroll.len,
+    };
+  }
+
+  // One select straight to the cell: the selection never shows a step between.
+  private async jump(cx: AsyncContext, target: Cell): Promise<void> {
+    const at = cursor();
+    if (at && same(at, target)) return;
+    run('terminal.select', {
+      terminal: this.term,
+      at: target,
+    });
+
+    await this.reached(cx, target);
+  }
+
   private async move(cx: AsyncContext, direction: string, times: number): Promise<void> {
+    if (this.line && ALONG_LINE.has(direction)) return;
+    const at = cursor();
+    const grid = this.grid();
+    const target = at && grid && !this.selecting ? step(at, direction, times, grid) : undefined;
+    if (target) {
+      await this.jump(cx, target);
+      return;
+    }
+
     const before = snapshot();
     await this.adjust(
       cx,
@@ -402,12 +468,7 @@ export class CopyMode {
   // Put the cursor on a cell: jump without a selection, walk the end with one.
   private async goTo(cx: AsyncContext, target: Cell): Promise<void> {
     if (!this.selecting) {
-      run('terminal.select', {
-        terminal: this.term,
-        at: target,
-      });
-
-      await this.reached(cx, target);
+      await this.jump(cx, target);
       return;
     }
 
@@ -534,6 +595,7 @@ export class CopyMode {
       job: async (cx) => {
         await this.apply(cx, [['terminal.select', {}]]);
         this.cursorRow = selection()?.start.row;
+        this.cols = await terminalCols(this.term);
       },
     });
   }

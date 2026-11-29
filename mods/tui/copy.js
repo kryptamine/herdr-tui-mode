@@ -5,7 +5,7 @@ import { div } from 'gpui-kit';
 import { hintLine } from "./hint.js";
 import { halfPage } from "./actions.js";
 import {} from "./colors.js";
-import { DIRECTIONS, find, isMotion, lineSpan, motion, walk, } from "./logic.js";
+import { DIRECTIONS, find, isMotion, lineSpan, motion, step, walk, } from "./logic.js";
 // Keys moved by the app's own selection commands.
 const ADJUST = {
     ...DIRECTIONS,
@@ -40,6 +40,17 @@ const now = (work) => () => {
 const selection = () => focused()?.selection ?? undefined;
 const cursor = () => selection()?.end;
 const cellText = (c) => `L${String(c.row + 1)}:C${String(c.col + 1)}`;
+// V-line keeps whole lines, so a move along a line changes nothing.
+const ALONG_LINE = new Set(['left', 'right', 'line_start', 'line_end']);
+const same = (a, b) => a.row === b.row && a.col === b.col;
+// The terminal's width, which the app doesn't tell a mod.
+const terminalCols = async (term) => {
+    const r = await exec('hc', ['get', term, '--json']);
+    if (r.code !== 0)
+        return undefined;
+    const { cols } = JSON.parse(r.stdout);
+    return cols;
+};
 const snapshot = () => JSON.stringify(selection());
 const adjustStep = (direction) => [
     'terminal.adjust_selection',
@@ -58,6 +69,7 @@ export class CopyMode {
     cursorRow;
     // V's anchor row, and its line's last cell: the start when going up.
     lineAnchor;
+    cols;
     jobs = [];
     wake;
     term;
@@ -220,6 +232,21 @@ export class CopyMode {
         if (!anchor)
             return;
         const { at, steps } = lineSpan(anchor, row);
+        const s = selection();
+        // Still on the anchor's side: only the end moves, nothing flashes.
+        if (s && same(s.start, at)) {
+            const col = row >= anchor.row ? anchor.col : 0;
+            if (s.end.row === row && s.end.col === col)
+                return;
+            await this.adjust(cx, [
+                ...walk(s.end, {
+                    row,
+                    col: s.end.col,
+                }),
+                steps.at(-1) ?? 'line_end',
+            ]);
+            return;
+        }
         await this.apply(cx, [
             [
                 'terminal.select',
@@ -314,7 +341,37 @@ export class CopyMode {
         else if (!this.selecting)
             await this.collapse(cx);
     }
+    grid() {
+        const scroll = panes().find((p) => p.terminal === this.term)?.scroll;
+        if (!scroll || !this.cols)
+            return undefined;
+        return {
+            rows: scroll.total,
+            cols: this.cols,
+            page: scroll.len,
+        };
+    }
+    // One select straight to the cell: the selection never shows a step between.
+    async jump(cx, target) {
+        const at = cursor();
+        if (at && same(at, target))
+            return;
+        run('terminal.select', {
+            terminal: this.term,
+            at: target,
+        });
+        await this.reached(cx, target);
+    }
     async move(cx, direction, times) {
+        if (this.line && ALONG_LINE.has(direction))
+            return;
+        const at = cursor();
+        const grid = this.grid();
+        const target = at && grid && !this.selecting ? step(at, direction, times, grid) : undefined;
+        if (target) {
+            await this.jump(cx, target);
+            return;
+        }
         const before = snapshot();
         await this.adjust(cx, Array.from({ length: times }, () => direction));
         if (snapshot() !== before)
@@ -323,11 +380,7 @@ export class CopyMode {
     // Put the cursor on a cell: jump without a selection, walk the end with one.
     async goTo(cx, target) {
         if (!this.selecting) {
-            run('terminal.select', {
-                terminal: this.term,
-                at: target,
-            });
-            await this.reached(cx, target);
+            await this.jump(cx, target);
             return;
         }
         // A second walk from where the first stopped, for a line it wrapped over.
@@ -438,6 +491,7 @@ export class CopyMode {
             job: async (cx) => {
                 await this.apply(cx, [['terminal.select', {}]]);
                 this.cursorRow = selection()?.start.row;
+                this.cols = await terminalCols(this.term);
             },
         });
     }
