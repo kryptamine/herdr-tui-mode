@@ -1,0 +1,354 @@
+// Copy mode: the app's terminal selection driven from the keyboard, vim-style.
+import { h_flex, v_flex } from 'gpui-base';
+import { exec, focused, panes, run } from 'herdr';
+import { div } from 'gpui-kit';
+import { hintLine } from "./hint.js";
+import { halfPage } from "./actions.js";
+import {} from "./colors.js";
+import { DIRECTIONS, find, isMotion, motion } from "./logic.js";
+// Keys moved by the app's own selection commands.
+const ADJUST = {
+    ...DIRECTIONS,
+    '0': 'line_start',
+    '^': 'line_start',
+    home: 'line_start',
+    $: 'line_end',
+    end: 'line_end',
+    g: 'home',
+    G: 'end',
+    pageup: 'page_up',
+    'ctrl-b': 'page_up',
+    pagedown: 'page_down',
+    'ctrl-f': 'page_down',
+};
+const HINTS = [
+    ['hjkl', 'move'],
+    ['w b e  W B E', 'words'],
+    ['{ }', 'paragraph'],
+    ['0 $ g G', 'line/top/end'],
+    ['PgUp PgDn ^b ^f ^u ^d', 'pages'],
+    ['v Space', 'select'],
+    ['V', 'lines'],
+    ['y Enter', 'copy'],
+    ['/ ? n N', 'search'],
+    ['q', 'quit'],
+];
+const now = (work) => () => {
+    work();
+    return Promise.resolve();
+};
+const selection = () => focused()?.selection ?? undefined;
+const cursor = () => selection()?.end;
+const snapshot = () => JSON.stringify(selection());
+export class CopyMode {
+    selecting = false;
+    line = false;
+    query = '';
+    dir = 1;
+    typing;
+    note = '';
+    copied = false;
+    cursorRow;
+    jobs = [];
+    wake;
+    term;
+    exit;
+    constructor(term, exit) {
+        this.term = term;
+        this.exit = exit;
+    }
+    async nextJob(cx) {
+        if (this.jobs.length === 0)
+            await new Promise((resolve) => {
+                this.wake = resolve;
+            });
+        const job = this.jobs.shift();
+        try {
+            await job?.(cx);
+        }
+        catch (error) {
+            console.log('tui copy:', error);
+        }
+    }
+    enqueue(job) {
+        this.jobs.push(job);
+        this.wake?.();
+        this.wake = undefined;
+    }
+    handler(k) {
+        switch (k) {
+            case 'escape': {
+                return (cx) => this.escape(cx);
+            }
+            case 'q': {
+                return now(() => {
+                    this.leave();
+                });
+            }
+            case 'y':
+            case 'enter': {
+                return now(() => {
+                    this.yank();
+                });
+            }
+            case 'v':
+            case 'space': {
+                return (cx) => this.toggle(cx);
+            }
+            case 'V': {
+                return (cx) => this.lines(cx);
+            }
+            case 'ctrl-u':
+            case 'ctrl-d': {
+                return (cx) => this.move(cx, k === 'ctrl-u' ? 'up' : 'down', halfPage(this.term));
+            }
+            case 'n':
+            case 'N': {
+                return (cx) => this.search(cx, k === 'n' ? this.dir : this.reverse());
+            }
+        }
+        const direction = ADJUST[k];
+        if (direction)
+            return (cx) => this.move(cx, direction);
+        if (isMotion(k))
+            return (cx) => this.textMotion(cx, k);
+        return undefined;
+    }
+    reverse() {
+        return this.dir > 0 ? -1 : 1;
+    }
+    leave() {
+        run('terminal.clear_selection', { terminal: this.term });
+        this.exit();
+    }
+    yank() {
+        if (this.selecting)
+            run('terminal.copy');
+        this.copied = true;
+        this.leave();
+    }
+    async escape(cx) {
+        if (!this.selecting) {
+            this.leave();
+            return;
+        }
+        this.selecting = false;
+        this.line = false;
+        await this.collapse(cx);
+    }
+    async toggle(cx) {
+        this.selecting = !this.selecting;
+        this.line = false;
+        if (!this.selecting)
+            await this.collapse(cx);
+    }
+    async lines(cx) {
+        const at = cursor();
+        if (at)
+            await this.sel(cx, 'terminal.select', {
+                at,
+                mode: 'line',
+            });
+        this.selecting = true;
+        this.line = true;
+    }
+    async textMotion(cx, kind) {
+        const to = await this.onText((lines, at) => motion(lines, at, kind));
+        if (to)
+            await this.goTo(cx, to);
+    }
+    typeQuery(e, k, typing) {
+        if (k === 'escape') {
+            this.typing = undefined;
+            return;
+        }
+        if (k === 'enter') {
+            this.query = typing.text;
+            this.dir = typing.dir;
+            this.typing = undefined;
+            this.enqueue((cx) => this.search(cx, this.dir));
+            return;
+        }
+        if (k === 'backspace') {
+            typing.text = typing.text.slice(0, -1);
+            return;
+        }
+        if (e.key_char && !e.modifiers.control && !e.modifiers.platform)
+            typing.text += e.key_char;
+    }
+    // focused().selection follows a command a moment later: wait until it
+    // changed (or give up: a move at an edge changes nothing).
+    async sel(cx, command, args) {
+        const before = snapshot();
+        run(command, {
+            terminal: this.term,
+            ...args,
+        });
+        for (let i = 0; i < 30 && snapshot() === before; i++)
+            await cx.sleep(10);
+        await this.steady(cx);
+    }
+    // The selection can report a step at a time: read it once it holds still.
+    async steady(cx) {
+        let last = snapshot();
+        for (let i = 0; i < 10; i++) {
+            await cx.sleep(20);
+            const current = snapshot();
+            if (current === last)
+                return;
+            last = current;
+        }
+    }
+    // Wait (briefly) until the selection's end reads as `target`.
+    async reached(cx, target) {
+        const there = () => {
+            const c = cursor();
+            return c?.row === target.row && c.col === target.col;
+        };
+        for (let i = 0; i < 30 && !there(); i++)
+            await cx.sleep(10);
+    }
+    async adjust(cx, direction, times = 1) {
+        for (let i = 0; i < times; i++)
+            await this.sel(cx, 'terminal.adjust_selection', { direction });
+    }
+    // Without a selection, moving the end also moves the anchor: collapse onto it.
+    async collapse(cx) {
+        const at = cursor();
+        if (at)
+            await this.sel(cx, 'terminal.select', { at });
+    }
+    async move(cx, direction, times = 1) {
+        await this.adjust(cx, direction, times);
+        if (!this.selecting)
+            await this.collapse(cx);
+    }
+    // Put the cursor on a cell: jump without a selection, walk the end with one.
+    async goTo(cx, target) {
+        if (!this.selecting) {
+            run('terminal.select', {
+                terminal: this.term,
+                at: target,
+            });
+            await this.reached(cx, target);
+            return;
+        }
+        let at = cursor();
+        if (!at)
+            return;
+        const dy = target.row - at.row;
+        if (dy)
+            await this.adjust(cx, dy > 0 ? 'down' : 'up', Math.abs(dy));
+        at = cursor() ?? at;
+        const dx = target.col - at.col;
+        if (dx)
+            await this.adjust(cx, dx > 0 ? 'right' : 'left', Math.abs(dx));
+        await this.reached(cx, target);
+    }
+    // The terminal's history and screen, one string per row, and what to add to
+    // a line's index to get the app's row. See AGENTS.local.md on why rows are
+    // lined up at the cursor; on the alternate screen they match as they are.
+    async text() {
+        const r = await exec('hc', ['read', this.term, '--lines', '100000']);
+        if (r.code !== 0)
+            return {
+                lines: [],
+                offset: 0,
+            };
+        const lines = r.stdout.split('\n');
+        while (lines.length > 1 && !lines.at(-1)?.trim())
+            lines.pop();
+        const history = panes().find((p) => p.terminal === this.term)?.scroll;
+        const row = this.cursorRow;
+        return {
+            lines,
+            offset: history && row !== undefined ? row - (lines.length - 1) : 0,
+        };
+    }
+    // A motion or search over the text, from and to app cells.
+    async onText(fn) {
+        const at = cursor();
+        if (!at)
+            return undefined;
+        const { lines, offset } = await this.text();
+        const hit = fn(lines, {
+            row: at.row - offset,
+            col: at.col,
+        });
+        return (hit && {
+            row: hit.row + offset,
+            col: hit.col,
+        });
+    }
+    async search(cx, dir) {
+        const { query } = this;
+        if (!query)
+            return;
+        const hit = await this.onText((lines, at) => find(lines, at, query, dir));
+        this.note = hit ? '' : `not found: ${query}`;
+        if (hit)
+            await this.goTo(cx, hit);
+    }
+    // Keys run one after another in a task of their own: each waits for the
+    // selection it changed before the next one reads it.
+    start(cx) {
+        cx.spawn(async (cx) => {
+            for (;;) {
+                await this.nextJob(cx);
+                cx.notify();
+            }
+        });
+        // A one-cell selection at the program's cursor is copy mode's cursor; its
+        // row lines the core's text up with the app's rows (see text()).
+        this.enqueue(async (cx) => {
+            await this.sel(cx, 'terminal.select', {});
+            this.cursorRow = selection()?.start.row;
+        });
+    }
+    // The app closes a popup on Esc without asking the mod: leave no selection
+    // behind unless it was copied.
+    onClosed() {
+        if (!this.copied)
+            run('terminal.clear_selection', { terminal: this.term });
+    }
+    key(e, k) {
+        if (this.typing) {
+            this.typeQuery(e, k, this.typing);
+            return;
+        }
+        // Synchronous, so the query's first letters don't race the queue.
+        if (k === '/' || k === '?') {
+            this.typing = {
+                dir: k === '/' ? 1 : -1,
+                text: '',
+            };
+            return;
+        }
+        const job = this.handler(k);
+        if (job)
+            this.enqueue((cx) => {
+                this.note = '';
+                return job(cx);
+            });
+    }
+    label() {
+        if (this.line)
+            return 'COPY  V-LINE';
+        return this.selecting ? 'COPY  VISUAL' : 'COPY';
+    }
+    body(t) {
+        if (this.typing)
+            return h_flex()
+                .px(10)
+                .py(6)
+                .gap(4)
+                .child(div()
+                .text_color(t.accent)
+                .child(this.typing.dir > 0 ? '/' : '?'))
+                .child(div().text_color(t.foreground).child(this.typing.text))
+                .child(div().w(7).h(15).bg(t.accent));
+        return v_flex()
+            .child(hintLine(t, HINTS))
+            .when(this.note, (el) => el.child(div().px(10).pb(4).text_color(t.blocked).child(this.note)));
+    }
+}

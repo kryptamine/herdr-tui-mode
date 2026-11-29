@@ -1,5 +1,6 @@
 {
   "name": "herdr-tui-mode",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Herdr app mod: the herdr TUI's prefix keymap, copy mode and spaces sidebar",
@@ -11,11 +12,12 @@
     "dev": "node scripts/sync.ts --watch",
     "build": "node scripts/build.ts",
     "sync": "node scripts/build.ts && node scripts/sync.ts",
-    "test": "node --test 'mods/tui/test/*.test.ts'",
-    "typecheck": "tsc -p mods/tui && tsc -p mods/tui/test && tsc -p .",
+    "test": "node --test 'src/tui/test/*.test.ts'",
+    "typecheck": "tsc -p src/tui && tsc -p src/tui/test && tsc -p .",
     "lint": "eslint . --cache && prettier --check . --cache",
     "lint:fix": "eslint . --cache --fix && prettier --write . --cache",
-    "check": "herdr-app check ~/.config/herdr-app/mods/tui"
+    "check": "herdr-app check ~/.config/herdr-app/mods/tui",
+    "verify": "node scripts/build.ts && git diff --exit-code --stat -- mods && test -z \"$(git ls-files --others --exclude-standard -- mods)\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

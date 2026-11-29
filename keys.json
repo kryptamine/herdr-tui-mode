@@ -1,0 +1,4 @@
+{
+  "global": { "ctrl-b": "mod.open:tui" },
+  "terminal": { "ctrl-b": "mod.open:tui" }
+}

@@ -7,9 +7,11 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 export const REPO = path.dirname(import.meta.dirname);
 export const APP_HOME = process.env.HERDR_APP_HOME ?? path.join(homedir(), '.config/herdr-app');
 
-// The compiled mod, as the app loads it.
-export const DIST = path.join(REPO, 'dist/tui');
-export const SOURCE = path.join(REPO, 'mods/tui');
+export const SOURCE = path.join(REPO, 'src/tui');
+// The compiled mod, committed as the app and herdr.dev take it: mod.json and JS.
+export const MOD = path.join(REPO, 'mods/tui');
+export const LAYOUT = path.join(REPO, 'layouts/tui.json');
+export const THEME = path.join(REPO, 'themes/gruber-darker-renaissance.json');
 
 // The app writes its API's declarations into every mod folder it loads; the
 // installed copy's is the one this build compiles against.
@@ -26,20 +28,28 @@ export const refreshTypes = (): void => {
   copyFileSync(from, to);
 };
 
-// keys.json gets ctrl-b where it has none; every other binding stays.
+type Keys = Record<string, Record<string, string>>;
+
+const readKeys = (file: string): Keys => JSON.parse(readFileSync(file, 'utf8')) as Keys;
+
+// The repo's keys.json is merged into the app's where a key is free; a key the
+// person already bound stays theirs.
 export const ensureKeys = (): void => {
   const file = path.join(APP_HOME, 'keys.json');
   if (!existsSync(file)) return;
-  const keys = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Record<string, string>>;
-  let changed = false;
-  for (const section of ['global', 'terminal']) {
+  const keys = readKeys(file);
+  const wanted = Object.entries(readKeys(path.join(REPO, 'keys.json')));
+  const added: string[] = [];
+  for (const [section, actions] of wanted) {
     const bindings = (keys[section] ??= {});
-    if (bindings['ctrl-b']) continue;
-    bindings['ctrl-b'] = 'mod.open:tui';
-    changed = true;
+    for (const [key, action] of Object.entries(actions)) {
+      if (Object.hasOwn(bindings, key)) continue;
+      bindings[key] = action;
+      added.push(`${section}.${key} → ${action}`);
+    }
   }
 
-  if (!changed) return;
+  if (added.length === 0) return;
   writeFileSync(file, `${JSON.stringify(keys, undefined, 2)}\n`);
-  console.log('[sync] keys.json: ctrl-b → mod.open:tui');
+  console.log(`[sync] keys.json: ${added.join(', ')}`);
 };

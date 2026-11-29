@@ -1,4 +1,5 @@
 node_modules/
-dist/
+mods/**/*.js
+themes/
 types/
 pnpm-lock.yaml

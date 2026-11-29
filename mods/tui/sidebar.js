@@ -1,0 +1,580 @@
+// The TUI's spaces sidebar: state icon, space, branch, ahead/behind/dirty over
+// a bold $topic; ordering, nesting and drag as in the shipped `spaces` mod.
+// prefix+w: j/k or arrows move, Enter shows that space, Esc goes back.
+import { h_flex, ScrollHandle, v_flex } from 'gpui-base';
+import { div, } from 'gpui-kit';
+import { agents, checking, focused, machines, nextCommand, openOverlay, panes, run, spaces, watchFolder, window, } from 'herdr';
+import { colors } from "./colors.js";
+import { check, parseWhere, where } from "./git.js";
+import { keyName, spaceTopic, worstStatus } from "./logic.js";
+// A repository nobody's terminal touched is still read this often (ms).
+const FALLBACK = 60_000;
+const AT_ONCE = 6;
+const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+const ICON = {
+    blocked: '',
+    done: '',
+    idle: '○',
+};
+const localRepo = (repo) => JSON.stringify([null, repo]);
+export class Sidebar {
+    // Per `where` key; null: no repository there.
+    git = new Map();
+    checked = new Map();
+    unsure = new Set();
+    pending = new Set();
+    refreshing = false;
+    busy = new Map();
+    ready = new Map();
+    at = new Map();
+    watching = new Map();
+    shown = new Set(spaces().map((s) => s.id));
+    born = new Map();
+    ordering;
+    pressed;
+    over;
+    rows = [];
+    scroll = ScrollHandle.new();
+    handle;
+    // The space under the keyboard cursor while navigating.
+    cursor;
+    navigate(cx) {
+        const sp = spaces();
+        this.cursor = (sp.find((s) => s.active) ?? sp[0])?.id;
+        this.handle?.focus();
+        cx.notify();
+    }
+    // Back to the shown tab's focused pane. pane.go doesn't work here: the
+    // sidebar took the keyboard itself, so Herdr still counts from that pane.
+    leave() {
+        this.cursor = undefined;
+        const tab = focused()?.tab;
+        const mine = panes().filter((p) => p.tab === tab);
+        const pane = (mine.find((p) => p.focused) ?? mine[0])?.pane;
+        if (pane)
+            run('pane.focus', { pane });
+        else
+            run('pane.go', { direction: 'right' });
+    }
+    key(e, cx) {
+        const { rows } = this;
+        const i = rows.findIndex((r) => r.w.id === this.cursor);
+        const go = (n) => {
+            const r = rows[Math.max(0, Math.min(rows.length - 1, n))];
+            if (r)
+                this.cursor = r.w.id;
+        };
+        switch (keyName(e)) {
+            case 'j':
+            case 'down': {
+                go(i + 1);
+                break;
+            }
+            case 'k':
+            case 'up': {
+                go(i - 1);
+                break;
+            }
+            case 'g': {
+                go(0);
+                break;
+            }
+            case 'G': {
+                go(rows.length - 1);
+                break;
+            }
+            case 'enter':
+            case 'l': {
+                this.choose();
+                break;
+            }
+            case 'escape':
+            case 'q':
+            case 'h': {
+                this.leave();
+                break;
+            }
+            default: {
+                return;
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+    // Another space: showing it moves the keyboard to its pane. The same space:
+    // nothing changes, so the keyboard is given back by hand.
+    choose() {
+        const id = this.cursor;
+        if (id && id !== spaces().find((s) => s.active)?.id) {
+            run('space.select', { id });
+            this.cursor = undefined;
+        }
+        else
+            this.leave();
+    }
+    // ---- git (cloned) ----
+    checkNew(cx) {
+        const now = Date.now();
+        const sp = spaces();
+        for (const s of sp)
+            if (!this.shown.has(s.id) && !this.born.has(s.id))
+                this.born.set(s.id, now);
+        const due = this.due(now, sp, panes());
+        if (due.size > 0)
+            this.refreshGit(due, cx);
+        if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now))
+            cx.notify();
+    }
+    forget(keys) {
+        for (const k of this.git.keys())
+            if (!keys.has(k)) {
+                this.git.delete(k);
+                this.checked.delete(k);
+                this.unsure.delete(k);
+            }
+        const repos = new Set(this.git
+            .values()
+            .filter((g) => g !== null)
+            .map((g) => g.repo));
+        for (const [repo, watch] of this.watching)
+            if (!repos.has(localRepo(repo))) {
+                this.watching.delete(repo);
+                watch.cancel();
+            }
+    }
+    due(now, sp, ps) {
+        const at = new Map(sp.map((s) => [s.id, where(s, ps)]));
+        const keys = new Set(at.values().filter((k) => parseWhere(k)[1]));
+        this.forget(keys);
+        const due = new Set(keys.values().filter((k) => !this.git.has(k)));
+        for (const [id, k] of at) {
+            const was = this.at.get(id);
+            if (was && was !== k && keys.has(k))
+                due.add(k);
+        }
+        this.at = at;
+        for (const k of this.settledKeys(sp, ps, keys))
+            due.add(k);
+        for (const k of this.reconnectedKeys(keys))
+            due.add(k);
+        for (const k of this.staleKeys(now, keys))
+            due.add(k);
+        return due;
+    }
+    // While the window is in use, a repository is read again now and then.
+    staleKeys(now, keys) {
+        if (!window()?.active)
+            return [];
+        return keys
+            .values()
+            .filter((k) => Boolean(this.git.get(k)) || this.unsure.has(k))
+            .filter((k) => now - (this.checked.get(k) ?? 0) > FALLBACK)
+            .toArray();
+    }
+    // A terminal that went back to its prompt may have changed its repository.
+    settledKeys(sp, ps, keys) {
+        const spaceOf = new Map(sp.flatMap((s) => s.tabs.map((t) => [t.id, s])));
+        const busy = new Map();
+        const out = [];
+        for (const p of ps) {
+            const s = spaceOf.get(p.tab);
+            if (!s || !p.terminal)
+                continue;
+            const now = p.status === 'working' || !(p.program.shell || p.program.agent);
+            busy.set(p.pane, now);
+            const key = this.at.get(s.id);
+            if (!now && key && this.busy.get(p.pane))
+                out.push(...this.sameRepo(key, keys));
+        }
+        this.busy = busy;
+        return out;
+    }
+    // A machine whose layout came back is read again.
+    reconnectedKeys(keys) {
+        const out = [];
+        for (const m of machines()) {
+            const ready = m.layout === 'ready';
+            if (ready && this.ready.get(m.name) === false)
+                out.push(...[...keys].filter((k) => parseWhere(k)[0] === m.name));
+            this.ready.set(m.name, ready);
+        }
+        return out;
+    }
+    sameRepo(key, keys) {
+        const repo = this.git.get(key)?.repo;
+        return [key, ...(repo ? [...keys].filter((k) => this.git.get(k)?.repo === repo) : [])];
+    }
+    refreshGit(keys, cx) {
+        for (const k of keys)
+            this.pending.add(k);
+        if (this.refreshing)
+            return;
+        this.refreshing = true;
+        cx.spawn(async (cx) => {
+            while (this.pending.size > 0) {
+                const batch = [...this.pending];
+                this.pending.clear();
+                let next = 0;
+                const worker = async () => {
+                    for (let k = batch[next++]; k !== undefined; k = batch[next++])
+                        await this.read(k, cx);
+                };
+                await Promise.all(Array.from({ length: Math.min(AT_ONCE, batch.length) }, worker));
+            }
+            this.refreshing = false;
+            cx.notify();
+        });
+    }
+    async read(key, cx) {
+        this.checked.set(key, Date.now());
+        this.unsure.delete(key);
+        try {
+            const { git, watch } = await check(key);
+            if (git === undefined)
+                this.doubt(key);
+            else
+                this.git.set(key, git);
+            if (watch)
+                this.watch(watch, cx);
+        }
+        catch {
+            this.doubt(key);
+        }
+    }
+    // The check could not tell: keep what was known, and ask again later.
+    doubt(key) {
+        if (!this.git.has(key))
+            this.git.set(key, null);
+        this.unsure.add(key);
+    }
+    watch(repo, cx) {
+        if (this.watching.has(repo))
+            return;
+        const first = watchFolder(repo);
+        this.watching.set(repo, first);
+        cx.spawn(async (cx) => {
+            let current = first;
+            try {
+                for (;;) {
+                    await current;
+                    if (this.watching.get(repo) !== current)
+                        return;
+                    const mine = localRepo(repo);
+                    const keys = this.git
+                        .entries()
+                        .filter(([, g]) => g?.repo === mine)
+                        .map(([k]) => k)
+                        .toArray();
+                    if (keys.length === 0)
+                        break;
+                    this.refreshGit(keys, cx);
+                    current = watchFolder(repo);
+                    this.watching.set(repo, current);
+                }
+            }
+            catch {
+                // A watch the app reclaimed: the fallback timer reads the repository.
+            }
+            if (this.watching.get(repo) === current)
+                this.watching.delete(repo);
+        });
+    }
+    orderingDue(now) {
+        const o = this.ordering;
+        if (!o || now - o.at < 1000)
+            return false;
+        return o.machines.every((name) => machines().some((m) => m.name === name && m.layout === 'ready'));
+    }
+    nest(sp, ps) {
+        const list = sp.map((w, i) => ({
+            w,
+            i,
+            g: this.git.get(where(w, ps)) ?? null,
+        }));
+        const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g?.repo));
+        const nested = (r) => Boolean(r.g?.linked && mains.has(r.g.repo));
+        const out = [];
+        const placed = new Set();
+        for (const r of list) {
+            if (nested(r))
+                continue;
+            out.push({
+                ...r,
+                tree: undefined,
+            });
+            if (!r.g || r.g.linked || placed.has(r.g.repo))
+                continue;
+            const { repo } = r.g;
+            placed.add(repo);
+            const kids = list.filter((k) => nested(k) && k.g?.repo === repo);
+            for (const [n, k] of kids.entries())
+                out.push({
+                    ...k,
+                    tree: n === kids.length - 1 ? '└─' : '├─',
+                });
+        }
+        return out;
+    }
+    // Moves the app's spaces into the nested order, once per change of it.
+    reorder(sp, out) {
+        const order = sp.map((w) => w.id);
+        const target = out.map((r) => r.w.id);
+        const key = JSON.stringify([order, target, machines()]);
+        if (order.every((id, i) => id === target[i])) {
+            this.ordering = undefined;
+            return;
+        }
+        if (this.ordering?.key === key && !this.orderingDue(Date.now()))
+            return;
+        const moved = new Set();
+        for (const [i, r] of out.entries()) {
+            const from = order.indexOf(r.w.id);
+            if (from === i)
+                continue;
+            run('space.move', {
+                id: r.w.id,
+                index: i + 1,
+            });
+            moved.add(r.w.machine);
+            order.splice(i, 0, ...order.splice(from, 1));
+        }
+        this.ordering = {
+            key,
+            at: Date.now(),
+            machines: [...moved],
+        };
+    }
+    ordered() {
+        const sp = spaces();
+        const ps = panes();
+        const now = Date.now();
+        for (const w of sp) {
+            if (this.shown.has(w.id))
+                continue;
+            const born = this.born.get(w.id) ?? now;
+            this.born.set(w.id, born);
+            if (this.git.has(where(w, ps)) || now - born > 1500)
+                this.shown.add(w.id);
+        }
+        const out = this.nest(sp, ps);
+        this.reorder(sp, out);
+        return out.filter((r) => this.shown.has(r.w.id));
+    }
+    // ---- drawing ----
+    row({ w, i, g, tree }, t, ag, ps) {
+        const status = worstStatus(ag.filter((a) => a.space === w.id).map((a) => a.status));
+        const topic = spaceTopic(w, ps);
+        const nav = this.cursor === w.id && (this.handle?.is_focused() ?? false);
+        const branch = g?.branch ?? '';
+        return v_flex()
+            .relative()
+            .id(`tui-space-${w.id}`)
+            .flex_none()
+            .py(3)
+            .pl(tree ? 18 : 6)
+            .pr(8)
+            .gap(1)
+            .border_l_2()
+            .border_color(w.active ? t.accent : t.chrome)
+            .when(w.active, (el) => el.bg(t.raised))
+            .when(nav, (el) => el.bg(t.selected))
+            .when(!w.active && !nav, (el) => el.hover((s) => s.bg(t.hover)))
+            .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
+            .map((el) => this.dropLine(el, w, i, t))
+            .on_mouse_down('left', () => {
+            this.pressed = w.id;
+            this.over = w.id;
+        })
+            .on_mouse_move((_e, cx) => {
+            const source = spaces().find((s) => s.id === this.pressed);
+            const over = source?.machine === w.machine ? w.id : undefined;
+            if (this.pressed === undefined || this.over === over) {
+                return;
+            }
+            this.over = over;
+            cx.notify();
+        })
+            .on_mouse_up('left', (_e, cx) => {
+            this.drop(w);
+            cx.notify();
+        })
+            .on_mouse_down('right', () => {
+            openOverlay({
+                mod: 'menu',
+                kind: 'popup',
+                width: 200,
+                height: 260,
+                props: {
+                    tab: 'space',
+                    target: { id: w.id },
+                },
+            });
+        })
+            .child(h_flex()
+            .h(18)
+            .gap(6)
+            .items_center()
+            .child(stateIcon(status, t))
+            .when(tree, (el) => el.child(div()
+            .flex_none()
+            .text_color(t.dim)
+            .child(tree ?? '')))
+            .child(div()
+            .flex_initial()
+            .min_w(40)
+            .truncate()
+            .text_color(w.active ? t.accent : t.foreground)
+            .when(w.active, (el) => el.font_bold())
+            .child(w.name))
+            .child(div()
+            .flex_1()
+            .min_w(0)
+            .truncate()
+            .text_size(11.5)
+            .text_color(t.muted)
+            .child(branch ? ` ${branch}` : ''))
+            .when(g, (el) => (g ? el.child(gitStatus(g, t)) : el)))
+            .when(topic, (el) => el.child(div()
+            .pl(20)
+            .h(16)
+            .truncate()
+            .text_size(12)
+            .font_bold()
+            .text_color(t.foreground)
+            .child(topic ?? '')));
+    }
+    // While a row is dragged over another one: a line where it would land.
+    dropLine(el, w, i, t) {
+        if (this.pressed === undefined || this.over !== w.id || this.pressed === w.id)
+            return el;
+        const { pressed } = this;
+        const fromIndex = spaces().findIndex((s) => s.id === pressed);
+        return el.child(div()
+            .absolute()
+            .left(0)
+            .right(0)
+            .h(1)
+            .bg(t.accent)
+            .when(fromIndex < i, (line) => line.bottom(0))
+            .when(fromIndex > i, (line) => line.top(0)));
+    }
+    drop(w) {
+        const from = this.pressed;
+        const { over } = this;
+        this.pressed = undefined;
+        this.over = undefined;
+        if (from !== undefined && over === w.id && from !== w.id) {
+            const index = spaces().findIndex((s) => s.id === w.id);
+            if (index !== -1)
+                run('space.move', {
+                    id: from,
+                    index: index + 1,
+                });
+        }
+        else if (from === w.id)
+            run('space.select', { id: w.id });
+    }
+    init(cx) {
+        this.handle = cx.focus_handle();
+        if (checking())
+            return;
+        cx.timer.every(250, (cx) => {
+            this.checkNew(cx);
+        });
+        cx.spawn(async (cx) => {
+            for (;;) {
+                const c = await nextCommand();
+                if (c === 'focus' || c === 'navigate')
+                    this.navigate(cx);
+            }
+        });
+    }
+    render() {
+        const t = colors();
+        const rows = this.ordered();
+        this.rows = rows;
+        const ag = agents();
+        const ps = panes();
+        const remote = [...new Set(rows.map((r) => r.w.machine).filter((m) => m !== null))].toSorted((a, b) => a.localeCompare(b));
+        const groups = [null, ...remote];
+        const children = groups.flatMap((m) => {
+            const mine = rows.filter((r) => r.w.machine === m);
+            const head = remote.length > 0
+                ? [
+                    h_flex()
+                        .id(`tui-machine-${m ?? 'local'}`)
+                        .h(20)
+                        .px(6)
+                        .items_center()
+                        .text_size(11)
+                        .text_color(t.dim)
+                        .child(`── ${m ?? 'local'}`),
+                ]
+                : [];
+            return [...head, ...mine.map((r) => this.row(r, t, ag, ps))];
+        });
+        const focusedNow = this.handle?.is_focused() ?? false;
+        return v_flex()
+            .id('tui-spaces')
+            .map((el) => (this.handle ? el.track_focus(this.handle) : el))
+            .on_key_down((e, cx) => {
+            this.key(e, cx);
+        })
+            .size_full()
+            .min_h(0)
+            .bg(t.chrome)
+            .text_size(13)
+            .child(h_flex()
+            .h(26)
+            .pl(8)
+            .pr(6)
+            .items_center()
+            .justify_between()
+            .text_size(11)
+            .text_color(t.dim)
+            .border_b_1()
+            .border_color(t.border)
+            .child(focusedNow ? div().text_color(t.accent).child('SPACES  j/k ⏎ esc') : 'SPACES')
+            .child(div()
+            .id('tui-space-new')
+            .px(5)
+            .hover((s) => s.bg(t.hover).text_color(t.foreground))
+            .on_click(() => {
+            run('space.new');
+        })
+            .child('+')))
+            .child(v_flex()
+            .id('tui-spaces-list')
+            .flex_1()
+            .min_h(0)
+            .overflow_y_scrollbar()
+            .track_scroll(this.scroll)
+            .on_mouse_up('left', (_e, cx) => {
+            this.pressed = undefined;
+            cx.notify();
+        })
+            .children(children));
+    }
+}
+const stateIcon = (status, t) => {
+    const cell = div()
+        .w(14)
+        .flex_none()
+        .text_color(status ? t[status] : t.dim);
+    if (status === 'working')
+        return cell.frames(SPIN, 90);
+    return cell.child(status ? ICON[status] : '·');
+};
+const gitStatus = (g, t) => h_flex()
+    .flex_none()
+    .gap(4)
+    .text_size(11.5)
+    .when(g.ahead > 0, (el) => el.child(div()
+    .text_color(t.done)
+    .child(`↑${String(g.ahead)}`)))
+    .when(g.behind > 0, (el) => el.child(div()
+    .text_color(t.blocked)
+    .child(`↓${String(g.behind)}`)))
+    .when(g.dirty > 0, (el) => el.child(div()
+    .text_color(t.working)
+    .child(`●${String(g.dirty)}`)));

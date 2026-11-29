@@ -10,7 +10,7 @@ import scripts from './eslint/scripts.js';
 // The rules are a file to a concern under eslint/. The order is kept: a later
 // block replaces a rule an earlier one set for the same file.
 export default defineConfig(
-  globalIgnores(['**/dist/**', '**/node_modules/**', 'types/**', '.claude/**']),
+  globalIgnores(['mods/**/*.js', 'mods/**/*.d.ts', '**/node_modules/**', 'types/**', '.claude/**']),
 
   base,
   mod,

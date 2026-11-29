@@ -39,8 +39,8 @@ export default [
         typescript: {
           project: [
             `${repoRoot}/tsconfig.json`,
-            `${repoRoot}/mods/tui/tsconfig.json`,
-            `${repoRoot}/mods/tui/test/tsconfig.json`,
+            `${repoRoot}/src/tui/tsconfig.json`,
+            `${repoRoot}/src/tui/test/tsconfig.json`,
           ],
           noWarnOnMultipleProjects: true,
         },
