@@ -72,6 +72,26 @@ test('ctrl chords keep their keystroke', () => {
   assert.equal(keyName(ev('space', {}, ' ', 'space')), 'space');
 });
 
+// With a Russian input source a prefix key would otherwise close the hint.
+test('Cyrillic letters act as the Latin key they are typed on', () => {
+  assert.equal(keyName(ev('ы', {}, 'ы')), 's');
+  assert.equal(keyName(ev('е', { shift: true }, 'Е', 'shift-е')), 'T');
+  assert.equal(keyName(ev('х', {}, 'х')), '[');
+  assert.equal(keyName(ev('х', { shift: true }, 'Х', 'shift-х')), '{');
+  assert.deepEqual(press('м', {}, 'м'), { run: ['pane.split', { direction: 'right' }] });
+});
+
+// The table is two strings matched by place: a letter dropped anywhere
+// shifts the last one off its key.
+test('the last ЙЦУКЕН letter still lands on its key', () => {
+  assert.equal(keyName(ev('ё', {}, 'ё')), '`');
+});
+
+test('non-letter characters of another script stay as typed', () => {
+  assert.equal(keyName(ev('2', { shift: true }, '"', 'shift-2')), '"');
+  assert.equal(keyName(ev('3', { shift: true }, '№', 'shift-3')), '№');
+});
+
 // The hint lays each group out as a column; a ninth row would push the card
 // past the status bar.
 test('every hint group fits in eight rows', () => {
