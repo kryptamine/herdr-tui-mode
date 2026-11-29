@@ -13,7 +13,7 @@
     "build": "node scripts/build.ts",
     "sync": "node scripts/build.ts && node scripts/sync.ts",
     "test": "node --test 'src/tui/test/*.test.ts'",
-    "typecheck": "tsc -p src/tui && tsc -p src/tui/test && tsc -p .",
+    "typecheck": "tsc -p src/tui && tsc -p src/tui/test && tsc -p demo && tsc -p .",
     "lint": "eslint . --cache && prettier --check . --cache",
     "lint:fix": "eslint . --cache --fix && prettier --write . --cache",
     "check": "herdr-app check ~/.config/herdr-app/mods/tui",

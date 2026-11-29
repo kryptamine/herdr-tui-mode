@@ -41,6 +41,7 @@ export default [
             `${repoRoot}/tsconfig.json`,
             `${repoRoot}/src/tui/tsconfig.json`,
             `${repoRoot}/src/tui/test/tsconfig.json`,
+            `${repoRoot}/demo/tsconfig.json`,
           ],
           noWarnOnMultipleProjects: true,
         },

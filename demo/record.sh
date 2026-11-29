@@ -5,8 +5,8 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 # Short on purpose: the app's and the core's sockets live under it, and a Unix
-# socket path is capped at 103 bytes.
-root=/private/tmp/herdr-demo
+# socket path is capped at 103 bytes. demo/driver.ts reads its step from here.
+root=$(cd /tmp && pwd -P)/herdr-demo
 frames=$root/frames
 out=${1:-$repo/assets/tour.gif}
 
@@ -16,9 +16,14 @@ export XDG_STATE_HOME=$root/x/state XDG_CACHE_HOME=$root/x/cache
 export HERDR_APP_HOME=$root/app
 export HOME=$root/home
 
+# Prints a JavaScript expression of `o`, the JSON on stdin.
+json() { node -e "const o = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log($1)"; }
+now() { node -e 'console.log(Date.now() / 1000)'; }
+do_() { herdr-app 'do' "$@"; }
+
 stop() {
-  [[ -n ${shooter:-} ]] && kill "$shooter" 2>/dev/null || true
-  [[ -n ${app:-} ]] && kill "$app" 2>/dev/null || true
+  [[ -n ${shooter:-} ]] && kill "$shooter" 2>/dev/null
+  [[ -n ${app:-} ]] && kill "$app" 2>/dev/null
   hc server stop >/dev/null 2>&1 || true
 }
 trap stop EXIT
@@ -27,70 +32,74 @@ rm -rf "$root"
 "$repo/demo/setup.sh" "$HOME"
 mkdir -p "$XDG_CONFIG_HOME/herdr-core" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$frames"
 printf 'shell = ["/bin/bash", "--rcfile", "%s/.bashrc", "-i"]\n' "$HOME" \
-  > "$XDG_CONFIG_HOME/herdr-core/config.toml"
+  >"$XDG_CONFIG_HOME/herdr-core/config.toml"
 
-# The app home: the mod as committed, and beside it the driver that plays the
-# take's keys through the mod's own overlay.
-mkdir -p "$HERDR_APP_HOME/mods/tui" "$HERDR_APP_HOME/mods/tui-demo" "$HERDR_APP_HOME/layouts" "$HERDR_APP_HOME/themes"
-cp "$repo"/mods/tui/* "$HERDR_APP_HOME/mods/tui/"
-cp "$repo"/mods/tui/*.js "$HERDR_APP_HOME/mods/tui-demo/"
-cp "$repo/demo/driver/main.js" "$HERDR_APP_HOME/mods/tui-demo/main.js"
-cp "$repo/demo/driver/mod.json" "$HERDR_APP_HOME/mods/tui-demo/mod.json"
-cp "$repo/layouts/tui.json" "$HERDR_APP_HOME/layouts/"
-cp "$repo"/themes/*.json "$HERDR_APP_HOME/themes/"
-cp "$repo/demo/settings.json" "$repo/demo/window.json" "$HERDR_APP_HOME/"
+# The app home: the mod as committed, and tui-demo, the driver built beside
+# the mod's source with the mod's own popup.
+app_home=$HERDR_APP_HOME
+mkdir -p "$app_home/mods/tui" "$app_home/layouts" "$app_home/themes"
+cp "$repo"/mods/tui/* "$app_home/mods/tui/"
+cp "$repo/layouts/tui.json" "$app_home/layouts/"
+cp "$repo"/themes/*.json "$app_home/themes/"
+cp "$repo/demo/settings.json" "$repo/demo/window.json" "$app_home/"
+
+driver=$app_home/mods/tui-demo
+"$repo/node_modules/.bin/tsc" -p "$repo/demo" --noEmit false --outDir "$driver"
+echo "export { default } from './demo/driver.js';" >"$driver/main.js"
+json '(delete o.palette, JSON.stringify({ ...o, title: "TUI demo" }))' \
+  <"$repo/mods/tui/mod.json" >"$driver/mod.json"
+
 # The welcome and this version's What changed have been seen: either would
 # open over the take.
-printf '{ "frame.welcomed": "finished" }\n' >"$HERDR_APP_HOME/shared.json"
+printf '{ "frame.welcomed": "finished" }\n' >"$app_home/shared.json"
 version=$(herdr-app --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-printf '{ "last_run": "%s", "presented": ["%s"] }\n' "$version" "$version" >"$HERDR_APP_HOME/update-notes.json"
+printf '{ "last_run": "%s", "presented": ["%s"] }\n' "$version" "$version" >"$app_home/update-notes.json"
 
 herdr-app >"$root/app.log" 2>&1 &
 app=$!
 for _ in $(seq 50); do herdr-app status >/dev/null 2>&1 && break; sleep 0.2; done
 
-do_() { herdr-app 'do' "$@" >/dev/null; }
-do_ overlay.close
-do_ layout.switch --name tui
-for name in api web infra docs; do
-  do_ space.new --folder "$HOME/work/$name" --focus "$([[ $name == api ]] && echo true || echo false)"
-done
-sleep 1
-tab() { herdr-app ls | python3 -c "import json,sys; print(next(s['tabs'][0]['id'] for s in json.load(sys.stdin)['spaces'] if s['name']=='$1'))"; }
-term() { herdr-app ls | python3 -c "import json,sys; print(next(s['tabs'][0]['terminals'][0]['terminal'] for s in json.load(sys.stdin)['spaces'] if s['name']=='$1'))"; }
-do_ tab.rename --id "$(tab api)" --name 'api › retry declined cards'
-do_ tab.rename --id "$(tab web)" --name 'web › checkout flow'
-api=$(term api)
-hc send "$api" 'clear; cat .test-run.txt' >/dev/null
-do_ space.select --id "$(herdr-app ls | python3 -c "import json,sys; print(next(s['id'] for s in json.load(sys.stdin)['spaces'] if s['name']=='api'))")"
-do_ pane.focus --terminal "$api"
+do_ overlay.close >/dev/null
+do_ layout.switch --name tui >/dev/null
+# api first and shown; the others after it, in the background.
+api=$(do_ space.new --folder "$HOME/work/api")
+web=$(do_ space.new --folder "$HOME/work/web" --focus false)
+do_ space.new --folder "$HOME/work/infra" --focus false >/dev/null
+do_ space.new --folder "$HOME/work/docs" --focus false >/dev/null
+do_ tab.rename --id "$(json o.tab <<<"$api")" --name 'api › retry declined cards' >/dev/null
+do_ tab.rename --id "$(json o.tab <<<"$web")" --name 'web › checkout flow' >/dev/null
+hc send "$(json o.terminal <<<"$api")" 'clear; cat .test-run.txt' >/dev/null
 sleep 2
 
 # One step of the take: ctrl-b, then the keys, with @ms pauses between them.
-# A second argument is a still to save a second in.
+# A second argument is a still to save a second in. Opening the overlay again
+# while a step runs would close it, so a step that doesn't end stops the take.
 step() {
   echo "$1" >"$root/step"
-  do_ mod.open --name tui-demo
+  do_ mod.open --name tui-demo >/dev/null
   if [[ -n ${2:-} ]]; then
     sleep 1
     herdr-app shot "$2" >/dev/null
   fi
-  for _ in $(seq 100); do
+  for _ in $(seq 300); do
     sleep 0.1
-    herdr-app status | grep -q '"tui-demo"' || break
+    [[ $(herdr-app status | json 'o.overlays.includes("tui-demo")') == false ]] && return
   done
+  echo "step didn't end in 30s: $1" >&2
+  exit 1
 }
 
+# ffmpeg reads the frames up to the first missing number: one is numbered only
+# once it is saved.
 (
   i=0
   while :; do
-    herdr-app shot "$(printf '%s/%05d.png' "$frames" "$i")" >/dev/null 2>&1 || true
-    i=$((i + 1))
+    herdr-app shot "$(printf '%s/%05d.png' "$frames" "$i")" >/dev/null 2>&1 && i=$((i + 1))
     sleep 0.05
   done
 ) &
 shooter=$!
-start=$(python3 -c 'import time; print(time.time())')
+start=$(now)
 
 sleep 1.2
 step '@1800 v' "$repo/preview.png"
@@ -106,9 +115,8 @@ sleep 0.8
 
 kill "$shooter"
 shooter=
-end=$(python3 -c 'import time; print(time.time())')
 count=$(find "$frames" -name '*.png' | wc -l | tr -d ' ')
-fps=$(python3 -c "print(round($count / ($end - $start), 2))")
+fps=$(node -e "console.log(($count / ($(now) - $start)).toFixed(2))")
 
 palette=$root/palette.png
 filters='fps=12,scale=1280:-1:flags=lanczos'

@@ -1,0 +1,10 @@
+{
+  // demo/driver.ts runs in the app like the mod, beside a build of it:
+  // demo/record.sh compiles it with --outDir.
+  "extends": "../src/tui/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true
+  },
+  "include": ["driver.ts", "../types/*.d.ts"]
+}
