@@ -64,9 +64,10 @@ can stay in the background. Needs `ffmpeg`.
 
 ## Release
 
-The repository has the `herdr-layout` topic, so herdr.dev lists it within the
-hour. For a release: `pnpm verify` must pass, bump the version in
-`RECIPE.md` and `package.json`, and tag the commit `vX.Y.Z`.
+The repository has the `herdr-mod` and `herdr-layout` topics, so herdr.dev
+lists it under both mods and layouts within the hour. For a release:
+`pnpm verify` must pass, bump the version in `RECIPE.md` and `package.json`,
+and tag the commit `vX.Y.Z`.
 
 ## Known limits
 
