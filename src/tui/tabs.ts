@@ -1,36 +1,93 @@
-// The tab bar: the shown space's tabs on one line, tmux-style. A click shows
-// a tab, a double-click renames it, a drag onto another moves it there.
+// The tab bar: the shown space's tabs as rounded chips. A click shows a tab,
+// a double-click renames it, a drag onto another moves it there, and the ×
+// that replaces its status dot on hover closes it.
 
 import { h_flex } from 'gpui-base';
 import { div, type Context, type Element } from 'gpui-kit';
 import { layout, run, spaces, window, type TabInfo } from 'herdr';
 
 import { colors, type Colors } from './colors.ts';
-import { barLead, tabLabel, type LayoutNode } from './logic.ts';
+import { barLead, tabTitle, type LayoutNode } from './logic.ts';
+
+const CHIP = 26;
 
 export class Tabs {
   private pressed: string | undefined;
   private over: string | undefined;
+  private hovered: string | undefined;
+
+  // The status dot, or × while the pointer is on the tab. The slot keeps its
+  // width either way, so the chip doesn't jump.
+  private corner(tab: TabInfo, t: Colors): Element {
+    const slot = div()
+      .id(`tui-tab-x-${tab.id}`)
+      .flex_none()
+      .w(14)
+      .h(14)
+      .flex()
+      .items_center()
+      .justify_center();
+
+    if (this.hovered === tab.id) {
+      return slot
+        .rounded(4)
+        .text_size(12)
+        .text_color(t.dim)
+        .hover((s) => s.bg(t.selected).text_color(t.foreground))
+        .on_mouse_down('left', (_e, cx) => {
+          cx.stop_propagation();
+        })
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          run('tab.close', { id: tab.id });
+        })
+        .child('×');
+    }
+
+    const mark = tab.status && tab.status !== 'idle' ? tab.status : undefined;
+    return slot.when(mark !== undefined, (el) =>
+      el.child(
+        div()
+          .w(6)
+          .h(6)
+          .rounded_full()
+          .bg(t[mark ?? 'idle']),
+      ),
+    );
+  }
 
   private tab(tab: TabInfo, t: Colors): Element {
-    const dragged = this.pressed !== undefined && this.pressed !== tab.id;
-    const mark = tab.status && tab.status !== 'idle' ? tab.status : undefined;
+    const target = this.pressed !== undefined && this.pressed !== tab.id && this.over === tab.id;
+    const title = tabTitle(tab);
     return h_flex()
       .id(`tui-tab-${tab.id}`)
+      .relative()
       .flex_none()
-      .max_w(220)
-      .h(20)
-      .px(8)
-      .gap(5)
+      .max_w(240)
+      .h(CHIP)
+      .pl(10)
+      .pr(6)
+      .gap(7)
       .items_center()
-      .when(tab.active, (el) => el.bg(t.accent).text_color(t.accent_foreground).font_bold())
+      .rounded(6)
+      .border_1()
+      .when(tab.active, (el) => el.bg(t.raised).border_color(t.border).text_color(t.foreground))
       .when(!tab.active, (el) =>
         el
-          .bg(t.raised)
+          .border_color(t.chrome)
           .text_color(t.muted)
-          .hover((s) => s.bg(t.hover)),
+          .hover((s) => s.bg(t.raised).text_color(t.foreground)),
       )
-      .when(dragged && this.over === tab.id, (el) => el.border_l_2().border_color(t.accent))
+      .when(target, (el) => el.border_color(t.accent))
+      .on_hover((hovered, cx) => {
+        if (hovered) {
+          this.hovered = tab.id;
+        } else if (this.hovered === tab.id) {
+          this.hovered = undefined;
+        }
+
+        cx.notify();
+      })
       .on_mouse_down('left', () => {
         this.pressed = tab.id;
       })
@@ -62,15 +119,36 @@ export class Tabs {
           run('tab.select', { id: tab.id });
         }
       })
-      .child(div().min_w(0).truncate().child(tabLabel(tab)))
-      .when(tab.zoomed, (el) => el.child(div().opacity(0.7).child('Z')))
-      .when(mark !== undefined, (el) =>
+      .child(
+        div()
+          .flex_none()
+          .text_size(11)
+          .font_bold()
+          .text_color(tab.active ? t.accent : t.dim)
+          .child(String(tab.index)),
+      )
+      .when(title !== undefined, (el) =>
         el.child(
           div()
-            .text_color(tab.active ? t.accent_foreground : t[mark ?? 'idle'])
-            .child('●'),
+            .min_w(0)
+            .truncate()
+            .when(tab.active, (d) => d.font_bold())
+            .child(title ?? ''),
         ),
-      );
+      )
+      .when(tab.zoomed, (el) =>
+        el.child(
+          div()
+            .flex_none()
+            .px(4)
+            .rounded(3)
+            .text_size(10)
+            .bg(t.selected)
+            .text_color(t.muted)
+            .child('zoom'),
+        ),
+      )
+      .child(this.corner(tab, t));
   }
 
   init(): void {
@@ -90,7 +168,9 @@ export class Tabs {
       .size_full()
       .items_center()
       .bg(t.chrome)
-      .text_size(12)
+      .border_b_1()
+      .border_color(t.border)
+      .text_size(12.5)
       .on_mouse_up('left', (_e, cx) => {
         this.pressed = undefined;
         this.over = undefined;
@@ -101,18 +181,24 @@ export class Tabs {
         h_flex()
           .flex_1()
           .min_w(0)
-          .px(6)
+          .px(8)
           .gap(4)
           .items_center()
-          .overflow_hidden()
+          .overflow_x_hidden()
           .children(tabs.map((tab) => this.tab(tab, t)))
           .child(
             div()
               .id('tui-tab-new')
               .flex_none()
-              .px(6)
+              .w(CHIP)
+              .h(CHIP)
+              .flex()
+              .items_center()
+              .justify_center()
+              .rounded(6)
+              .text_size(15)
               .text_color(t.dim)
-              .hover((s) => s.text_color(t.accent))
+              .hover((s) => s.bg(t.raised).text_color(t.accent))
               .on_click(() => {
                 run('tab.new');
               })

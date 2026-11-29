@@ -16,7 +16,7 @@
         }
       },
       "size": {
-        "px": 28
+        "px": 36
       },
       "window_drag": true
     },
@@ -146,6 +146,6 @@
   "background": "canvas",
   "terminal_padding": [4, 6],
   "titlebar": "none",
-  "traffic_lights": [12, 8],
+  "traffic_lights": [12, 12],
   "theme": "gruber-darker-renaissance"
 }
