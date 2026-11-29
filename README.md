@@ -24,7 +24,12 @@ Without it, tabs show their number and row 2 of the sidebar is mostly empty.
 
 ## Install
 
-From herdr.dev: ask the app's agent to add `herdr.dev/layouts/kryptamine/herdr-tui-mode`.
+From herdr.dev: give the app's agent the gallery's prompt:
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/kryptamine/herdr-tui-mode/tree/main
+```
+
 It copies `mods/tui`, `layouts/tui.json` and the theme, and merges `keys.json`.
 
 To update, ask the agent to add it again **and replace the installed `tui`**.
