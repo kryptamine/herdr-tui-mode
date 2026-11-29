@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   worstStatus,
+  machineKey,
+  unfolded,
   topicFromName,
   spaceTopic,
   type TopicPane,
@@ -88,4 +90,36 @@ test('a shell-only space with a plain tab name has no topic', () => {
   };
 
   assert.equal(spaceTopic(plain, []), undefined);
+});
+
+test('a folded machine hides all its rows; a folded repo only its worktrees', () => {
+  const rows = [
+    {
+      id: 'a',
+      machine: null,
+      under: undefined,
+    },
+    {
+      id: 'a-wt',
+      machine: null,
+      under: 'repo-a',
+    },
+    {
+      id: 'b',
+      machine: 'box',
+      under: undefined,
+    },
+    {
+      id: 'b-wt',
+      machine: 'box',
+      under: 'repo-b',
+    },
+  ];
+
+  const ids = (machines: string[], repos: string[]): string[] =>
+    unfolded(rows, new Set(machines), new Set(repos)).map((r) => r.id);
+
+  assert.deepEqual(ids([], []), ['a', 'a-wt', 'b', 'b-wt']);
+  assert.deepEqual(ids(['box'], []), ['a', 'a-wt']);
+  assert.deepEqual(ids([machineKey(null)], ['repo-b']), ['b']);
 });

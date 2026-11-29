@@ -1,6 +1,7 @@
 // The TUI's spaces sidebar: state icon, space, branch, ahead/behind/dirty over
 // a bold $topic; ordering, nesting and drag as in the shipped `spaces` mod.
-// prefix+w: j/k or arrows move, Enter shows that space, Esc goes back.
+// prefix+w: j/k or arrows move, Enter shows that space, Space folds its
+// worktrees, Esc goes back.
 
 import { h_flex, ScrollHandle, v_flex } from 'gpui-base';
 import {
@@ -31,7 +32,15 @@ import {
 
 import { colors, type Colors } from './colors.ts';
 import { check, parseWhere, where, type Git } from './git.ts';
-import { keyName, spaceTopic, worstStatus, type Status } from './logic.ts';
+import {
+  keyName,
+  machineKey,
+  spaceTopic,
+  unfolded,
+  worstStatus,
+  type Foldable,
+  type Status,
+} from './logic.ts';
 
 // A repository nobody's terminal touched is still read this often (ms).
 const FALLBACK = 60_000;
@@ -46,7 +55,7 @@ const ICON: Record<Exclude<Status, 'working'>, string> = {
   idle: '○',
 };
 
-type Placed = {
+type Placed = Foldable & {
   w: SpaceInfo;
   i: number;
   g: Git | null;
@@ -77,6 +86,40 @@ type Ordering = {
 
 const localRepo = (repo: string): string => JSON.stringify([null, repo]);
 
+// Folds outlive the app in the mod's storage, which may be missing or refuse.
+const loadFolds = (key: string): Set<string> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown;
+    return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+};
+
+const saveFolds = (key: string, folds: Set<string>): void => {
+  try {
+    localStorage.setItem(key, JSON.stringify([...folds]));
+  } catch {
+    // Folds then last until the app quits.
+  }
+};
+
+const toggle = (folds: Set<string>, item: string, key: string): void => {
+  if (!folds.delete(item)) {
+    folds.add(item);
+  }
+
+  saveFolds(key, folds);
+};
+
+// Remote machines that can't be asked now; this computer always can.
+const downMachines = (): Set<string | null> =>
+  new Set(
+    machines()
+      .filter((m) => m.name !== null && m.layout !== 'ready')
+      .map((m) => m.name),
+  );
+
 export class Sidebar {
   // Per `where` key; null: no repository there.
   private readonly git = new Map<string, Git | null>();
@@ -102,6 +145,11 @@ export class Sidebar {
   private cursor: string | undefined;
   // The cursor the list was last scrolled to, so a mouse scroll isn't undone.
   private revealed: string | undefined;
+  private readonly foldedMachines = loadFolds('folded-machines');
+  private readonly foldedRepos = loadFolds('folded-repos');
+  // Repositories with worktrees nested under their main checkout.
+  private parents = new Set<string>();
+  private machinesSeen = '';
 
   private navigate(cx: AsyncContext): void {
     const sp = spaces();
@@ -170,6 +218,11 @@ export class Sidebar {
         break;
       }
 
+      case 'space': {
+        this.foldAt(rows[i]);
+        break;
+      }
+
       default: {
         const n = /^[1-9]$/.exec(keyName(e))?.[0];
         if (!n) {
@@ -183,6 +236,20 @@ export class Sidebar {
 
     cx.stop_propagation();
     cx.notify();
+  }
+
+  // Folds or unfolds the worktrees the row heads or sits in; a cursor on a
+  // worktree that folds away moves up to its main checkout.
+  private foldAt(r: Row | undefined): void {
+    const repo = r?.under ?? (r?.g && this.parents.has(r.g.repo) ? r.g.repo : undefined);
+    if (!repo) {
+      return;
+    }
+
+    toggle(this.foldedRepos, repo, 'folded-repos');
+    if (r?.under !== undefined && this.foldedRepos.has(repo)) {
+      this.cursor = this.rows.find((m) => m.under === undefined && m.g?.repo === repo)?.w.id;
+    }
   }
 
   // Another space: showing it moves the keyboard to its pane. The same space:
@@ -204,6 +271,13 @@ export class Sidebar {
     const sp = spaces();
     const ps = panes();
     const due = this.due(now, sp, ps);
+    const down = downMachines();
+    for (const k of due) {
+      if (down.has(parseWhere(k)[0])) {
+        due.delete(k);
+      }
+    }
+
     if (due.size > 0) {
       this.refreshGit(due, cx);
     }
@@ -461,6 +535,8 @@ export class Sidebar {
       w,
       i,
       g: this.git.get(where(w, ps)) ?? null,
+      machine: w.machine,
+      under: undefined,
     }));
 
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g?.repo));
@@ -490,6 +566,7 @@ export class Sidebar {
         out.push({
           ...k,
           tree: n === kids.length - 1 ? '└─' : '├─',
+          under: repo,
         });
       }
     }
@@ -534,19 +611,27 @@ export class Sidebar {
     };
   }
 
-  private ordered(): Row[] {
-    return this.nest(spaces(), panes())
-      .filter((r) => this.shown.has(r.w.id))
-      .map((r, k) => ({
-        ...r,
-        n: k + 1,
-      }));
+  // The rows on screen, numbered as they show: folded ones are skipped.
+  private ordered(listed: Placed[]): Row[] {
+    return unfolded(listed, this.foldedMachines, this.foldedRepos).map((r, k) => ({
+      ...r,
+      n: k + 1,
+    }));
   }
 
   // ---- drawing ----
 
-  private row({ w, i, n, g, tree }: Row, t: Colors, ag: AgentInfo[], ps: PaneInfo[]): Element {
-    const status = worstStatus(ag.filter((a) => a.space === w.id).map((a) => a.status));
+  private row(
+    { w, i, n, g, tree }: Row,
+    t: Colors,
+    ag: AgentInfo[],
+    ps: PaneInfo[],
+    kids: Placed[],
+  ): Element {
+    // A folded main checkout stands for its worktrees too.
+    const folded = g !== null && kids.length > 0 && this.foldedRepos.has(g.repo);
+    const ids = new Set([w.id, ...(folded ? kids.map((k) => k.w.id) : [])]);
+    const status = worstStatus(ag.filter((a) => ids.has(a.space)).map((a) => a.status));
     const topic = spaceTopic(w, ps);
     const nav = this.cursor === w.id && (this.handle?.is_focused() ?? false);
     const branch = g?.branch ?? '';
@@ -628,7 +713,10 @@ export class Sidebar {
               .text_color(t.muted)
               .child(branch ? ` ${branch}` : ''),
           )
-          .when(g, (el) => (g ? el.child(gitStatus(g, t)) : el)),
+          .when(g, (el) => (g ? el.child(gitStatus(g, t)) : el))
+          .when(g !== null && kids.length > 0, (el) =>
+            el.child(this.foldToggle(w, g?.repo ?? '', kids, t)),
+          ),
       )
       .when(topic, (el) =>
         el.child(
@@ -642,6 +730,62 @@ export class Sidebar {
             .child(topic ?? ''),
         ),
       );
+  }
+
+  // ▾ over a repository's worktrees; folded, ▸ and how many, in accent when
+  // the shown space is among them.
+  private foldToggle(w: SpaceInfo, repo: string, kids: Placed[], t: Colors): Element {
+    const folded = this.foldedRepos.has(repo);
+    const hidesShown = folded && kids.some((k) => k.w.active);
+    return div()
+      .id(`tui-fold-${w.id}`)
+      .flex_none()
+      .px(3)
+      .text_size(11)
+      .text_color(hidesShown ? t.accent : t.dim)
+      .hover((s) => s.text_color(t.accent))
+      .on_mouse_down('left', (_e, cx) => {
+        cx.stop_propagation();
+        toggle(this.foldedRepos, repo, 'folded-repos');
+        cx.notify();
+      })
+      .child(folded ? `▸${String(kids.length)}` : '▾');
+  }
+
+  // `── name ───`, clickable to fold the machine's spaces. A machine that
+  // can't be reached says so; a folded one shows its worst agent and count.
+  private machineRule(m: string | null, listed: Placed[], ag: AgentInfo[], t: Colors): Element {
+    const key = machineKey(m);
+    const folded = this.foldedMachines.has(key);
+    const mine = listed.filter((r) => r.w.machine === m);
+    const ids = new Set(mine.map((r) => r.w.id));
+    const status = worstStatus(ag.filter((a) => ids.has(a.space)).map((a) => a.status));
+    const layout = m === null ? 'ready' : machines().find((x) => x.name === m)?.layout;
+    return h_flex()
+      .id(`tui-machine-${m ?? 'local'}`)
+      .h(20)
+      .px(6)
+      .items_center()
+      .text_size(11)
+      .gap(6)
+      .text_color(t.dim)
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => {
+        toggle(this.foldedMachines, key, 'folded-machines');
+        cx.notify();
+      })
+      .child(folded ? '─▸' : '──')
+      .child(
+        div()
+          .when(folded && mine.some((r) => r.w.active), (el) => el.text_color(t.accent))
+          .child(m ?? 'local'),
+      )
+      .when(layout === 'loading', (el) => el.child(div().text_color(t.working).child('◐')))
+      .when(layout === 'unavailable', (el) =>
+        el.child(div().text_color(t.blocked).child('unreachable')),
+      )
+      .child(div().flex_1().h(1).bg(t.border))
+      .when(folded, (el) => el.child(stateIcon(status, t)).child(div().child(String(mine.length))));
   }
 
   // Keeps the keyboard cursor's row on screen, once per move of it.
@@ -719,6 +863,14 @@ export class Sidebar {
 
     cx.timer.every(250, (cx) => {
       this.checkNew(cx);
+      // Nothing else redraws the rules when a machine drops or comes back.
+      const seen = JSON.stringify(machines());
+      if (seen === this.machinesSeen) {
+        return;
+      }
+
+      this.machinesSeen = seen;
+      cx.notify();
     });
 
     cx.spawn(async (cx) => {
@@ -733,11 +885,18 @@ export class Sidebar {
 
   render(): Element {
     const t = colors();
-    const rows = this.ordered();
+    const listed = this.nest(spaces(), panes()).filter((r) => this.shown.has(r.w.id));
+    const kidsOf = Map.groupBy(
+      listed.filter((r) => r.under !== undefined),
+      (r) => r.under ?? '',
+    );
+
+    this.parents = new Set(kidsOf.keys());
+    const rows = this.ordered(listed);
     this.rows = rows;
     const ag = agents();
     const ps = panes();
-    const remote = [...new Set(rows.map((r) => r.w.machine).filter((m) => m !== null))].toSorted(
+    const remote = [...new Set(listed.map((r) => r.w.machine).filter((m) => m !== null))].toSorted(
       (a, b) => a.localeCompare(b),
     );
 
@@ -747,8 +906,13 @@ export class Sidebar {
     ]);
 
     this.reveal(entries);
+    const kids = (r: Row): Placed[] =>
+      r.g && r.under === undefined ? (kidsOf.get(r.g.repo) ?? []) : [];
+
     const children = entries.map((e) =>
-      'row' in e ? this.row(e.row, t, ag, ps) : machineRule(e.head, t),
+      'row' in e
+        ? this.row(e.row, t, ag, ps, kids(e.row))
+        : this.machineRule(e.head, listed, ag, t),
     );
 
     const focusedNow = this.handle?.is_focused() ?? false;
@@ -801,20 +965,6 @@ export class Sidebar {
       );
   }
 }
-
-// With remote machines, each machine's rows sit under a `── name ───` rule.
-const machineRule = (m: string | null, t: Colors): Element =>
-  h_flex()
-    .id(`tui-machine-${m ?? 'local'}`)
-    .h(20)
-    .px(6)
-    .items_center()
-    .text_size(11)
-    .gap(6)
-    .text_color(t.dim)
-    .child('──')
-    .child(m ?? 'local')
-    .child(div().flex_1().h(1).bg(t.border));
 
 const stateIcon = (status: Status | undefined, t: Colors): Element => {
   const cell = div()
