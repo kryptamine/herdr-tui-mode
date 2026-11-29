@@ -1,0 +1,4 @@
+# Copied from the app by the build: GitHub folds it in diffs.
+types/gpui-kit.d.ts linguist-generated=true
+# Compiled from src/tui: review the source instead.
+mods/tui/*.js linguist-generated=true

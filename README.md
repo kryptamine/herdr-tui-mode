@@ -5,7 +5,7 @@
     <a href="https://github.com/kryptamine/herdr-tui-mode/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/kryptamine/herdr-tui-mode/ci.yml?branch=main&label=ci&logo=githubactions&logoColor=white&color=efd45b&style=for-the-badge&labelColor=000000" alt="CI"></a>
     <a href="package.json"><img src="https://img.shields.io/github/package-json/v/kryptamine/herdr-tui-mode?label=version&color=efd45b&style=for-the-badge&labelColor=000000" alt="Version"></a>
     <a href="https://herdr.dev"><img src="https://img.shields.io/badge/herdr--app-0.1.18%2B-efd45b?style=for-the-badge&labelColor=000000" alt="herdr-app 0.1.18+"></a>
-    <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/typescript-6-efd45b?logo=typescript&logoColor=white&style=for-the-badge&labelColor=000000" alt="TypeScript 6"></a>
+    <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/github/package-json/dependency-version/kryptamine/herdr-tui-mode/dev/typescript?label=typescript&logo=typescript&logoColor=white&color=efd45b&style=for-the-badge&labelColor=000000" alt="TypeScript"></a>
   </p>
   <p>
     <a href="RECIPE.md"><b>What it does</b></a> ·
@@ -87,7 +87,7 @@ takes changes only through one.
 own app home, herdr-core session and `HOME` under `/tmp/herdr-demo`, so none of
 your spaces or paths show, and nothing of yours changes. `demo/setup.sh` makes
 the sample repos the sidebar shows. The keys are played through the mod's own
-overlay by `demo/driver`, and the frames are `herdr-app shot`s, so the window
+overlay by `demo/driver.ts`, and the frames are `herdr-app shot`s, so the window
 can stay in the background. Needs `ffmpeg`.
 
 ## Release
