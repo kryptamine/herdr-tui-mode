@@ -1,0 +1,12 @@
+{
+  "name": "herdr-tui-mode",
+  "private": true,
+  "type": "module",
+  "description": "Herdr app mod: the herdr TUI's prefix keymap, copy mode and spaces sidebar",
+  "scripts": {
+    "dev": "node scripts/sync.mjs --watch",
+    "sync": "node scripts/sync.mjs",
+    "test": "node --test mods/tui/test/",
+    "check": "herdr-app check ~/.config/herdr-app/mods/tui"
+  }
+}
