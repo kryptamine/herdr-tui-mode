@@ -50,7 +50,8 @@ export const openAttention = () => {
     if (best)
         run('agent.focus', { terminal: best.address });
 };
-// The editor gets a temp file of the scrollback and removes it when it exits.
+// The editor gets a temp file of the scrollback. The trap removes it however
+// the editor ends: closing its tab hangs the shell up rather than exiting it.
 const DUMP = 'f="$(mktemp "${TMPDIR:-/tmp}/herdr-scrollback.XXXXXX")" && hc read "$1" --lines 100000 > "$f" && printf "%s\\n%s" "${EDITOR:-vi}" "$f"';
 // prefix+e: the focused terminal's scrollback in $EDITOR, in a new tab.
 export const editScrollback = async () => {
@@ -63,5 +64,6 @@ export const editScrollback = async () => {
     const [editor, file] = r.stdout.split('\n', 2);
     if (!editor || !file)
         return;
-    run('tab.new', { argv: ['sh', '-c', `${editor} "$1"; rm -f "$1"`, 'sh', file] });
+    const script = `trap 'rm -f "$1"' EXIT; trap exit HUP TERM INT; ${editor} "$1"`;
+    run('tab.new', { argv: ['sh', '-c', script, 'sh', file] });
 };
