@@ -80,9 +80,15 @@ agent "$infra" blocked 'infra › staging db upgrade'
 agent "$docs" 'done' 'docs › broken links'
 do_ tab.new --space "$(json o.space <<<"$api")" --folder "$HOME/work/api" --name "2 · $logs api › logs" --focus false >/dev/null
 hc send "$(json o.terminal <<<"$api")" 'clear; cat .test-run.txt' >/dev/null
-# Their toasts would cover the take: it starts once they are gone, and the
-# agent at work starts with it, to be mid-task when the tour shows it.
-sleep 3
+# Their toasts would cover the take: it starts once both agents have said
+# blocked and done and the toasts are gone, and the agent at work starts with
+# it, to be mid-task when the tour shows it.
+state() { hc get "$(json o.terminal <<<"$1")" | json 'o.status?.state'; }
+for _ in $(seq 60); do
+  [[ $(state "$infra") == blocked && $(state "$docs") == "done" ]] && break
+  sleep 0.5
+done
+sleep 1
 for _ in $(seq 60); do
   [[ $(herdr-app status | json 'o.overlays.includes("toast")') == false ]] && break
   sleep 0.5
