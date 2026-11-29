@@ -1,6 +1,6 @@
 // Prefix keys that are more than one app command.
 
-import { agents, exec, focused, layout, openOverlay, panes, run } from 'herdr';
+import { agents, focused, layout, openOverlay, panes, run } from 'herdr';
 
 // tab / shift-tab: the shown tab's panes in order, wrapping.
 export const cyclePane = (by: 1 | -1): void => {
@@ -81,28 +81,15 @@ export const openAttention = (): void => {
   }
 };
 
-// The editor gets a temp file of the scrollback. The trap removes it however
-// the editor ends: closing its tab hangs the shell up rather than exiting it.
-const DUMP =
-  'f="$(mktemp "${TMPDIR:-/tmp}/herdr-scrollback.XXXXXX")" && hc read "$1" --lines 100000 > "$f" && printf "%s\\n%s" "${EDITOR:-vi}" "$f"';
+// The editor's tab makes the temp file and removes it however the editor
+// ends: closing the tab hangs the shell up rather than exiting it.
+const EDIT =
+  'f="$(mktemp "${TMPDIR:-/tmp}/herdr-scrollback.XXXXXX")" || exit 1; trap \'rm -f "$f"\' EXIT; trap exit HUP TERM INT; hc read "$1" --lines 100000 > "$f" && ${EDITOR:-vi} "$f"';
 
 // prefix+e: the focused terminal's scrollback in $EDITOR, in a new tab.
-export const editScrollback = async (): Promise<void> => {
+export const editScrollback = (): void => {
   const term = focused()?.terminal;
-  if (!term) {
-    return;
+  if (term) {
+    run('tab.new', { argv: ['sh', '-c', EDIT, 'sh', term] });
   }
-
-  const r = await exec('sh', ['-c', DUMP, 'sh', term]);
-  if (r.code !== 0) {
-    return;
-  }
-
-  const [editor, file] = r.stdout.split('\n', 2);
-  if (!editor || !file) {
-    return;
-  }
-
-  const script = `trap 'rm -f "$1"' EXIT; trap exit HUP TERM INT; ${editor} "$1"`;
-  run('tab.new', { argv: ['sh', '-c', script, 'sh', file] });
 };
