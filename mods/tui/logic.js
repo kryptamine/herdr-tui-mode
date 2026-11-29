@@ -746,3 +746,20 @@ export const nerdFont = (preferred, available) => {
 };
 // The app names a space opened in the home folder `~`, which reads as blank.
 export const spaceLabel = (name) => (name === '~' ? 'home' : name);
+// The sidebar's sizes (px), set at a 15px terminal font and scaled with it, so
+// the sidebar keeps its proportion to the terminals; within 0.8–1.6x.
+export const sidebarSizes = (fontSize) => {
+    const scale = typeof fontSize === 'number' ? Math.min(1.6, Math.max(0.8, fontSize / 15)) : 1;
+    const px = (at15) => Math.round(at15 * scale * 2) / 2;
+    return {
+        name: px(14.5),
+        meta: px(12.5),
+        topic: px(13),
+        small: px(12),
+        line: px(22),
+        metaLine: px(18),
+        topicLine: px(19),
+        header: px(28),
+        cell: px(16),
+    };
+};

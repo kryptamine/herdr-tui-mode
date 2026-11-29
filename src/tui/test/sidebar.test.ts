@@ -8,6 +8,7 @@ import {
   topicFromName,
   spaceTopic,
   spaceLabel,
+  sidebarSizes,
   type TopicPane,
   type TopicSpace,
 } from '../logic.ts';
@@ -130,4 +131,13 @@ test('space label names the home folder', () => {
   assert.equal(spaceLabel('~'), 'home');
   assert.equal(spaceLabel('~/src'), '~/src');
   assert.equal(spaceLabel('eris'), 'eris');
+});
+
+// The sizes were set at a 15px terminal font: there they must not move.
+test('sidebar sizes follow the terminal font', () => {
+  assert.equal(sidebarSizes(15).name, 14.5);
+  assert.equal(sidebarSizes(18).name, 17.5);
+  assert.equal(sidebarSizes(18).line, 26.5);
+  assert.equal(sidebarSizes(undefined).name, 14.5);
+  assert.equal(sidebarSizes(40).name, 23);
 });

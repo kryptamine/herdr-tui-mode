@@ -8,8 +8,8 @@ const ICON = {
     idle: '○',
 };
 // Blank without an agent, so only spaces with one draw the eye.
-export const stateIcon = (status, t) => {
-    const cell = div().w(16).flex_none();
+export const stateIcon = (status, t, z) => {
+    const cell = div().w(z.cell).flex_none();
     if (status === undefined) {
         return cell;
     }
@@ -17,23 +17,23 @@ export const stateIcon = (status, t) => {
     return status === 'working' ? icon.frames(SPIN, 90) : icon.child(ICON[status]);
 };
 // The space's place in the list, as tmux numbers windows; the shown one in accent.
-const number = (n, active, t) => div()
-    .w(16)
+const number = (n, active, t, z) => div()
+    .w(z.cell)
     .flex_none()
-    .text_size(12)
+    .text_size(z.small)
     .text_center()
     .text_color(active ? t.accent : t.dim)
     .when(active, (el) => el.font_bold())
     .child(String(n));
 // Number, state and a worktree's tree glyph, centred on the name's line; the
 // rows under the name start where it does.
-export const gutter = (n, active, status, tree, t) => h_flex()
+export const gutter = (n, active, status, tree, t, z) => h_flex()
     .flex_none()
-    .h(22)
+    .h(z.line)
     .gap(6)
     .items_center()
-    .child(number(n, active, t))
-    .child(stateIcon(status, t))
+    .child(number(n, active, t, z))
+    .child(stateIcon(status, t, z))
     .when(tree, (el) => el.child(div()
     .text_color(t.dim)
     .child(tree ?? '')));
@@ -56,11 +56,17 @@ const gitStatus = (g, t) => {
         .child(div().text_color(t.dim).child(']')));
 };
 // Under the name, so a long name keeps the whole width.
-export const branchRow = (g, t) => h_flex()
-    .h(18)
+export const branchRow = (g, t, z) => h_flex()
+    .h(z.metaLine)
     .gap(6)
     .items_center()
-    .text_size(12.5)
+    .text_size(z.meta)
     .child(div().flex_initial().min_w(0).truncate().text_color(t.muted).child(g.branch))
     .child(gitStatus(g, t));
-export const topicRow = (topic, t) => div().h(19).truncate().text_size(13).font_bold().text_color(t.foreground).child(topic);
+export const topicRow = (topic, t, z) => div()
+    .h(z.topicLine)
+    .truncate()
+    .text_size(z.topic)
+    .font_bold()
+    .text_color(t.foreground)
+    .child(topic);

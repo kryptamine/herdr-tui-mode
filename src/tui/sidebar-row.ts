@@ -4,8 +4,8 @@ import { h_flex } from 'gpui-base';
 import { div, type Element } from 'gpui-kit';
 
 import type { Git } from './git.ts';
-import type { Status } from './logic.ts';
 import type { Colors } from './colors.ts';
+import type { SidebarSizes, Status } from './logic.ts';
 
 const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 const ICON: Record<Exclude<Status, 'working'>, string> = {
@@ -15,8 +15,8 @@ const ICON: Record<Exclude<Status, 'working'>, string> = {
 };
 
 // Blank without an agent, so only spaces with one draw the eye.
-export const stateIcon = (status: Status | undefined, t: Colors): Element => {
-  const cell = div().w(16).flex_none();
+export const stateIcon = (status: Status | undefined, t: Colors, z: SidebarSizes): Element => {
+  const cell = div().w(z.cell).flex_none();
   if (status === undefined) {
     return cell;
   }
@@ -26,11 +26,11 @@ export const stateIcon = (status: Status | undefined, t: Colors): Element => {
 };
 
 // The space's place in the list, as tmux numbers windows; the shown one in accent.
-const number = (n: number, active: boolean, t: Colors): Element =>
+const number = (n: number, active: boolean, t: Colors, z: SidebarSizes): Element =>
   div()
-    .w(16)
+    .w(z.cell)
     .flex_none()
-    .text_size(12)
+    .text_size(z.small)
     .text_center()
     .text_color(active ? t.accent : t.dim)
     .when(active, (el) => el.font_bold())
@@ -44,14 +44,15 @@ export const gutter = (
   status: Status | undefined,
   tree: string | undefined,
   t: Colors,
+  z: SidebarSizes,
 ): Element =>
   h_flex()
     .flex_none()
-    .h(22)
+    .h(z.line)
     .gap(6)
     .items_center()
-    .child(number(n, active, t))
-    .child(stateIcon(status, t))
+    .child(number(n, active, t, z))
+    .child(stateIcon(status, t, z))
     .when(tree, (el) =>
       el.child(
         div()
@@ -87,14 +88,20 @@ const gitStatus = (g: Git, t: Colors): Element => {
 };
 
 // Under the name, so a long name keeps the whole width.
-export const branchRow = (g: Git, t: Colors): Element =>
+export const branchRow = (g: Git, t: Colors, z: SidebarSizes): Element =>
   h_flex()
-    .h(18)
+    .h(z.metaLine)
     .gap(6)
     .items_center()
-    .text_size(12.5)
+    .text_size(z.meta)
     .child(div().flex_initial().min_w(0).truncate().text_color(t.muted).child(g.branch))
     .child(gitStatus(g, t));
 
-export const topicRow = (topic: string, t: Colors): Element =>
-  div().h(19).truncate().text_size(13).font_bold().text_color(t.foreground).child(topic);
+export const topicRow = (topic: string, t: Colors, z: SidebarSizes): Element =>
+  div()
+    .h(z.topicLine)
+    .truncate()
+    .text_size(z.topic)
+    .font_bold()
+    .text_color(t.foreground)
+    .child(topic);

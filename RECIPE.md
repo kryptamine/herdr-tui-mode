@@ -36,7 +36,9 @@ column side by side.
 - **Sidebar, 268px.** The spaces list and the shipped agents list at equal
   weight, then the footer (69px). The spaces list is this mod's,
   headed `Spaces` at 12px in `dim` and 16px in, as the agents list is. A space
-  named `~` shows as `home`. Each space takes up to three rows:
+  named `~` shows as `home`. Its sizes below are at a 15px terminal font
+  and scale with `font_size`, within 0.8–1.6x. Each space takes up to three
+  rows:
   - Row 1, 22px: the space's number at 12px in `dim`, as tmux numbers
     windows (the shown space's bold in `accent`), a 16px state icon, and the
     space name at 14.5px (bold `accent` when it is shown), which takes the
