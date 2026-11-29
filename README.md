@@ -10,7 +10,8 @@ modes, and a TUI-style spaces sidebar. Spec: `~/.config/herdr-app/tui-mod-spec.m
 src/tui/           the mod's source, in TypeScript
   main.ts          picks a role by props: overlay or { view: "spaces" }
   overlay.ts       ctrl-b overlay: prefix and resize modes
-  copy.ts          copy mode: the terminal selection driven by keys
+  copy.ts          copy mode: keys move a cursor the mod keeps
+  sync.ts          draws copy mode's state as the terminal selection
   actions.ts       prefix keys that are more than one command
   sidebar.ts       spaces sidebar; git.ts reads each space's repository
   logic.ts         pure logic: keymaps, motions, search, topics

@@ -247,35 +247,34 @@ export const DIRECTIONS = {
     up: 'up',
     right: 'right',
 };
-// ---- Copy-mode selection steps: the app's adjust_selection directions ----
-const repeat = (direction, times) => Array.from({ length: Math.max(0, times) }, () => direction);
-// From one cell to another: rows first, since an up or down keeps the column
-// and a left or right is held back past a line's text.
-export const walk = (from, to) => [
-    ...repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row)),
-    ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col)),
-];
-// A line-wise selection, anchored on a row, as the cell to select first and
-// the steps from it. The app's own line mode drops to cells once its end moves.
-export const lineSpan = (anchor, row) => {
-    const down = row >= anchor.row;
-    return {
-        at: {
-            row: anchor.row,
-            col: down ? 0 : anchor.col,
-        },
-        steps: [
-            ...repeat(down ? 'down' : 'up', Math.abs(row - anchor.row)),
-            down ? 'line_end' : 'line_start',
-        ],
-    };
+// Copy-mode keys that move the cursor.
+export const MOVES = {
+    h: 'left',
+    j: 'down',
+    k: 'up',
+    l: 'right',
+    left: 'left',
+    down: 'down',
+    up: 'up',
+    right: 'right',
+    '0': 'line_start',
+    '^': 'line_start',
+    home: 'line_start',
+    $: 'line_end',
+    end: 'line_end',
+    g: 'home',
+    G: 'end',
+    pageup: 'page_up',
+    'ctrl-b': 'page_up',
+    pagedown: 'page_down',
+    'ctrl-f': 'page_down',
 };
+export const sameCell = (a, b) => a.row === b.row && a.col === b.col;
+export const sameSpan = (a, b) => sameCell(a.start, b.start) && sameCell(a.end, b.end);
 const clamp = (n, max) => Math.min(Math.max(n, 0), max);
-// Where a move lands, worked out here so the cursor jumps there in one select
-// (no adjust-then-collapse flash); undefined for one the app must walk.
 export const step = (at, direction, times, grid) => {
-    const row = (by) => ({
-        row: clamp(at.row + by * times, grid.rows - 1),
+    const row = (to) => ({
+        row: clamp(to, grid.rows - 1),
         col: at.col,
     });
     const col = (to) => ({
@@ -290,16 +289,16 @@ export const step = (at, direction, times, grid) => {
             return col(at.col + times);
         }
         case 'up': {
-            return row(-1);
+            return row(at.row - times);
         }
         case 'down': {
-            return row(1);
+            return row(at.row + times);
         }
         case 'page_up': {
-            return row(-grid.page);
+            return row(at.row - grid.page * times);
         }
         case 'page_down': {
-            return row(grid.page);
+            return row(at.row + grid.page * times);
         }
         case 'line_start': {
             return col(0);
@@ -307,8 +306,86 @@ export const step = (at, direction, times, grid) => {
         case 'line_end': {
             return col(grid.cols - 1);
         }
+        case 'home': {
+            return {
+                row: 0,
+                col: 0,
+            };
+        }
+        case 'end': {
+            return {
+                row: grid.rows - 1,
+                col: 0,
+            };
+        }
     }
-    return undefined;
+};
+// The selection a state shows. A line span runs from the anchor's line to the
+// cursor's, so its anchor end flips sides when the cursor crosses it.
+export const span = (s, grid) => {
+    const last = grid.cols - 1;
+    switch (s.mode) {
+        case 'normal': {
+            return {
+                start: s.cursor,
+                end: s.cursor,
+            };
+        }
+        case 'char': {
+            return {
+                start: s.anchor,
+                end: s.cursor,
+            };
+        }
+        case 'line': {
+            const down = s.cursor.row >= s.anchor.row;
+            return {
+                start: {
+                    row: s.anchor.row,
+                    col: down ? 0 : last,
+                },
+                end: {
+                    row: s.cursor.row,
+                    col: down ? last : 0,
+                },
+            };
+        }
+    }
+};
+// v and V as vim has them: the same key again leaves, the other one switches
+// and keeps the anchor.
+export const toggleMode = (s, to) => {
+    if (s.mode === to)
+        return {
+            ...s,
+            mode: 'normal',
+        };
+    return {
+        mode: to,
+        anchor: s.mode === 'normal' ? s.cursor : s.anchor,
+        cursor: s.cursor,
+    };
+};
+const repeat = (direction, times) => Array.from({ length: times }, () => direction);
+// The adjust steps that walk a selection's end between cells. Rows go first:
+// an up or down keeps the column, and a right is held back past a line's text.
+export const path = (from, to, cols) => {
+    const rows = repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row));
+    if (to.col === from.col)
+        return rows;
+    if (to.col === 0)
+        return [...rows, 'line_start'];
+    if (to.col === cols - 1)
+        return [...rows, 'line_end'];
+    return [...rows, ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col))];
+};
+// Lines to scroll a view of `len` rows from `offset` so it shows `row`.
+export const scrollBy = (row, offset, len) => {
+    if (row < offset)
+        return row - offset;
+    if (row >= offset + len)
+        return row - (offset + len - 1);
+    return 0;
 };
 const MOTIONS = new Set(['w', 'b', 'e', 'W', 'B', 'E', '{', '}']);
 export const isMotion = (k) => MOTIONS.has(k);

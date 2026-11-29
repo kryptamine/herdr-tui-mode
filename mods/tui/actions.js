@@ -1,10 +1,5 @@
 // Prefix keys that are more than one app command.
 import { agents, exec, focused, layout, openOverlay, panes, run } from 'herdr';
-// Half a terminal's visible rows, for ctrl-u / ctrl-d.
-export const halfPage = (term) => {
-    const len = panes().find((p) => p.terminal === term)?.scroll?.len;
-    return Math.max(1, Math.floor((len ?? 24) / 2));
-};
 // tab / shift-tab: the shown tab's panes in order, wrapping.
 export const cyclePane = (by) => {
     const f = focused();

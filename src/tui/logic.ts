@@ -300,53 +300,75 @@ export const DIRECTIONS: Readonly<Record<string, string>> = {
   right: 'right',
 };
 
-// ---- Copy-mode selection steps: the app's adjust_selection directions ----
+// ---- Copy-mode cursor and selection: the mod's model, the app's commands ----
 
-const repeat = (direction: string, times: number): string[] =>
-  Array.from({ length: Math.max(0, times) }, () => direction);
+// terminal.adjust_selection's directions.
+export type Direction =
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+  | 'line_start'
+  | 'line_end'
+  | 'page_up'
+  | 'page_down'
+  | 'home'
+  | 'end';
 
-// From one cell to another: rows first, since an up or down keeps the column
-// and a left or right is held back past a line's text.
-export const walk = (from: Cell, to: Cell): string[] => [
-  ...repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row)),
-  ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col)),
-];
-
-// A line-wise selection, anchored on a row, as the cell to select first and
-// the steps from it. The app's own line mode drops to cells once its end moves.
-export const lineSpan = (
-  anchor: Cell,
-  row: number,
-): {
-  at: Cell;
-  steps: string[];
-} => {
-  const down = row >= anchor.row;
-  return {
-    at: {
-      row: anchor.row,
-      col: down ? 0 : anchor.col,
-    },
-    steps: [
-      ...repeat(down ? 'down' : 'up', Math.abs(row - anchor.row)),
-      down ? 'line_end' : 'line_start',
-    ],
-  };
+// Copy-mode keys that move the cursor.
+export const MOVES: Readonly<Record<string, Direction>> = {
+  h: 'left',
+  j: 'down',
+  k: 'up',
+  l: 'right',
+  left: 'left',
+  down: 'down',
+  up: 'up',
+  right: 'right',
+  '0': 'line_start',
+  '^': 'line_start',
+  home: 'line_start',
+  $: 'line_end',
+  end: 'line_end',
+  g: 'home',
+  G: 'end',
+  pageup: 'page_up',
+  'ctrl-b': 'page_up',
+  pagedown: 'page_down',
+  'ctrl-f': 'page_down',
 };
 
+// The terminal's cells: every row of history and screen, and a screenful.
 export type Grid = {
   rows: number;
   cols: number;
   page: number;
 };
 
+export type Span = {
+  start: Cell;
+  end: Cell;
+};
+
+export type SelectMode = 'normal' | 'char' | 'line';
+
+// Copy mode's state, which the app's selection is drawn from.
+export type CopyState = {
+  mode: SelectMode;
+  anchor: Cell;
+  cursor: Cell;
+};
+
+export const sameCell = (a: Cell, b: Cell): boolean => a.row === b.row && a.col === b.col;
+
+export const sameSpan = (a: Span, b: Span): boolean =>
+  sameCell(a.start, b.start) && sameCell(a.end, b.end);
+
 const clamp = (n: number, max: number): number => Math.min(Math.max(n, 0), max);
 
-// Where a move lands, worked out here so the cursor jumps there in one select
-// (no adjust-then-collapse flash); undefined for one the app must walk.
-export const step = (at: Cell, direction: string, times: number, grid: Grid): Cell | undefined => {
-  const row = (by: number): Cell => ({
-    row: clamp(at.row + by * times, grid.rows - 1),
+export const step = (at: Cell, direction: Direction, times: number, grid: Grid): Cell => {
+  const row = (to: number): Cell => ({
+    row: clamp(to, grid.rows - 1),
     col: at.col,
   });
 
@@ -365,19 +387,19 @@ export const step = (at: Cell, direction: string, times: number, grid: Grid): Ce
     }
 
     case 'up': {
-      return row(-1);
+      return row(at.row - times);
     }
 
     case 'down': {
-      return row(1);
+      return row(at.row + times);
     }
 
     case 'page_up': {
-      return row(-grid.page);
+      return row(at.row - grid.page * times);
     }
 
     case 'page_down': {
-      return row(grid.page);
+      return row(at.row + grid.page * times);
     }
 
     case 'line_start': {
@@ -387,9 +409,91 @@ export const step = (at: Cell, direction: string, times: number, grid: Grid): Ce
     case 'line_end': {
       return col(grid.cols - 1);
     }
-  }
 
-  return undefined;
+    case 'home': {
+      return {
+        row: 0,
+        col: 0,
+      };
+    }
+
+    case 'end': {
+      return {
+        row: grid.rows - 1,
+        col: 0,
+      };
+    }
+  }
+};
+
+// The selection a state shows. A line span runs from the anchor's line to the
+// cursor's, so its anchor end flips sides when the cursor crosses it.
+export const span = (s: CopyState, grid: Grid): Span => {
+  const last = grid.cols - 1;
+  switch (s.mode) {
+    case 'normal': {
+      return {
+        start: s.cursor,
+        end: s.cursor,
+      };
+    }
+
+    case 'char': {
+      return {
+        start: s.anchor,
+        end: s.cursor,
+      };
+    }
+
+    case 'line': {
+      const down = s.cursor.row >= s.anchor.row;
+      return {
+        start: {
+          row: s.anchor.row,
+          col: down ? 0 : last,
+        },
+        end: {
+          row: s.cursor.row,
+          col: down ? last : 0,
+        },
+      };
+    }
+  }
+};
+
+// v and V as vim has them: the same key again leaves, the other one switches
+// and keeps the anchor.
+export const toggleMode = (s: CopyState, to: 'char' | 'line'): CopyState => {
+  if (s.mode === to)
+    return {
+      ...s,
+      mode: 'normal',
+    };
+  return {
+    mode: to,
+    anchor: s.mode === 'normal' ? s.cursor : s.anchor,
+    cursor: s.cursor,
+  };
+};
+
+const repeat = (direction: Direction, times: number): Direction[] =>
+  Array.from({ length: times }, () => direction);
+
+// The adjust steps that walk a selection's end between cells. Rows go first:
+// an up or down keeps the column, and a right is held back past a line's text.
+export const path = (from: Cell, to: Cell, cols: number): Direction[] => {
+  const rows = repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row));
+  if (to.col === from.col) return rows;
+  if (to.col === 0) return [...rows, 'line_start'];
+  if (to.col === cols - 1) return [...rows, 'line_end'];
+  return [...rows, ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col))];
+};
+
+// Lines to scroll a view of `len` rows from `offset` so it shows `row`.
+export const scrollBy = (row: number, offset: number, len: number): number => {
+  if (row < offset) return row - offset;
+  if (row >= offset + len) return row - (offset + len - 1);
+  return 0;
 };
 
 // ---- Copy-mode motions over the terminal's text (rows as strings) ----
