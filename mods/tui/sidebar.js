@@ -95,7 +95,11 @@ export class Sidebar {
                 break;
             }
             default: {
-                return;
+                const n = /^[1-9]$/.exec(keyName(e))?.[0];
+                if (!n)
+                    return;
+                go(Number(n) - 1);
+                this.choose();
             }
         }
         cx.stop_propagation();
@@ -358,10 +362,15 @@ export class Sidebar {
         }
         const out = this.nest(sp, ps);
         this.reorder(sp, out);
-        return out.filter((r) => this.shown.has(r.w.id));
+        return out
+            .filter((r) => this.shown.has(r.w.id))
+            .map((r, k) => ({
+            ...r,
+            n: k + 1,
+        }));
     }
     // ---- drawing ----
-    row({ w, i, g, tree }, t, ag, ps) {
+    row({ w, i, n, g, tree }, t, ag, ps) {
         const status = worstStatus(ag.filter((a) => a.space === w.id).map((a) => a.status));
         const topic = spaceTopic(w, ps);
         const nav = this.cursor === w.id && (this.handle?.is_focused() ?? false);
@@ -371,7 +380,7 @@ export class Sidebar {
             .id(`tui-space-${w.id}`)
             .flex_none()
             .py(3)
-            .pl(tree ? 18 : 6)
+            .pl(6)
             .pr(8)
             .gap(1)
             .border_l_2()
@@ -414,6 +423,7 @@ export class Sidebar {
             .h(18)
             .gap(6)
             .items_center()
+            .child(number(n, w.active, t))
             .child(stateIcon(status, t))
             .when(tree, (el) => el.child(div()
             .flex_none()
@@ -435,7 +445,7 @@ export class Sidebar {
             .child(branch ? ` ${branch}` : ''))
             .when(g, (el) => (g ? el.child(gitStatus(g, t)) : el)))
             .when(topic, (el) => el.child(div()
-            .pl(20)
+            .pl(tree ? 60 : 40)
             .h(16)
             .truncate()
             .text_size(12)
@@ -507,8 +517,11 @@ export class Sidebar {
                         .px(6)
                         .items_center()
                         .text_size(11)
+                        .gap(6)
                         .text_color(t.dim)
-                        .child(`── ${m ?? 'local'}`),
+                        .child('──')
+                        .child(m ?? 'local')
+                        .child(div().flex_1().h(1).bg(t.border)),
                 ]
                 : [];
             return [...head, ...mine.map((r) => this.row(r, t, ag, ps))];
@@ -565,16 +578,31 @@ const stateIcon = (status, t) => {
         return cell.frames(SPIN, 90);
     return cell.child(status ? ICON[status] : '·');
 };
-const gitStatus = (g, t) => h_flex()
+// The space's place in the list, as tmux numbers windows; the shown one inverted.
+const number = (n, active, t) => div()
+    .w(14)
     .flex_none()
-    .gap(4)
-    .text_size(11.5)
-    .when(g.ahead > 0, (el) => el.child(div()
-    .text_color(t.done)
-    .child(`↑${String(g.ahead)}`)))
-    .when(g.behind > 0, (el) => el.child(div()
-    .text_color(t.blocked)
-    .child(`↓${String(g.behind)}`)))
-    .when(g.dirty > 0, (el) => el.child(div()
-    .text_color(t.working)
-    .child(`●${String(g.dirty)}`)));
+    .text_size(11)
+    .text_center()
+    .when(active, (el) => el.bg(t.accent).text_color(t.accent_foreground).font_bold())
+    .when(!active, (el) => el.text_color(t.dim))
+    .child(String(n));
+// Ahead, behind and dirty, the ones that aren't zero, in brackets.
+const gitStatus = (g, t) => {
+    const counts = [
+        [g.ahead, '↑', t.done],
+        [g.behind, '↓', t.blocked],
+        [g.dirty, '●', t.working],
+    ];
+    const shown = counts.filter(([n]) => n > 0);
+    return h_flex()
+        .flex_none()
+        .gap(4)
+        .text_size(11.5)
+        .when(shown.length > 0, (el) => el
+        .child(div().text_color(t.dim).child('['))
+        .children(shown.map(([n, sign, color]) => div()
+        .text_color(color)
+        .child(`${sign}${String(n)}`)))
+        .child(div().text_color(t.dim).child(']')));
+};

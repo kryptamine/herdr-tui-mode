@@ -44,11 +44,16 @@ const ICON: Record<Exclude<Status, 'working'>, string> = {
   idle: '○',
 };
 
-type Row = {
+type Placed = {
   w: SpaceInfo;
   i: number;
   g: Git | null;
   tree: string | undefined;
+};
+
+// A shown space and its place in the list, from 1: prefix+w takes it as a key.
+type Row = Placed & {
+  n: number;
 };
 
 type Ordering = {
@@ -144,7 +149,10 @@ export class Sidebar {
       }
 
       default: {
-        return;
+        const n = /^[1-9]$/.exec(keyName(e))?.[0];
+        if (!n) return;
+        go(Number(n) - 1);
+        this.choose();
       }
     }
 
@@ -337,7 +345,7 @@ export class Sidebar {
     );
   }
 
-  private nest(sp: SpaceInfo[], ps: PaneInfo[]): Row[] {
+  private nest(sp: SpaceInfo[], ps: PaneInfo[]): Placed[] {
     const list = sp.map((w, i) => ({
       w,
       i,
@@ -348,7 +356,7 @@ export class Sidebar {
     const nested = (r: (typeof list)[number]): boolean =>
       Boolean(r.g?.linked && mains.has(r.g.repo));
 
-    const out: Row[] = [];
+    const out: Placed[] = [];
     const placed = new Set<string>();
     for (const r of list) {
       if (nested(r)) continue;
@@ -372,7 +380,7 @@ export class Sidebar {
   }
 
   // Moves the app's spaces into the nested order, once per change of it.
-  private reorder(sp: SpaceInfo[], out: Row[]): void {
+  private reorder(sp: SpaceInfo[], out: Placed[]): void {
     const order = sp.map((w) => w.id);
     const target = out.map((r) => r.w.id);
     const key = JSON.stringify([order, target, machines()]);
@@ -415,12 +423,17 @@ export class Sidebar {
 
     const out = this.nest(sp, ps);
     this.reorder(sp, out);
-    return out.filter((r) => this.shown.has(r.w.id));
+    return out
+      .filter((r) => this.shown.has(r.w.id))
+      .map((r, k) => ({
+        ...r,
+        n: k + 1,
+      }));
   }
 
   // ---- drawing ----
 
-  private row({ w, i, g, tree }: Row, t: Colors, ag: AgentInfo[], ps: PaneInfo[]): Element {
+  private row({ w, i, n, g, tree }: Row, t: Colors, ag: AgentInfo[], ps: PaneInfo[]): Element {
     const status = worstStatus(ag.filter((a) => a.space === w.id).map((a) => a.status));
     const topic = spaceTopic(w, ps);
     const nav = this.cursor === w.id && (this.handle?.is_focused() ?? false);
@@ -430,7 +443,7 @@ export class Sidebar {
       .id(`tui-space-${w.id}`)
       .flex_none()
       .py(3)
-      .pl(tree ? 18 : 6)
+      .pl(6)
       .pr(8)
       .gap(1)
       .border_l_2()
@@ -475,6 +488,7 @@ export class Sidebar {
           .h(18)
           .gap(6)
           .items_center()
+          .child(number(n, w.active, t))
           .child(stateIcon(status, t))
           .when(tree, (el) =>
             el.child(
@@ -507,7 +521,7 @@ export class Sidebar {
       .when(topic, (el) =>
         el.child(
           div()
-            .pl(20)
+            .pl(tree ? 60 : 40)
             .h(16)
             .truncate()
             .text_size(12)
@@ -587,8 +601,11 @@ export class Sidebar {
                 .px(6)
                 .items_center()
                 .text_size(11)
+                .gap(6)
                 .text_color(t.dim)
-                .child(`── ${m ?? 'local'}`),
+                .child('──')
+                .child(m ?? 'local')
+                .child(div().flex_1().h(1).bg(t.border)),
             ]
           : [];
 
@@ -655,29 +672,40 @@ const stateIcon = (status: Status | undefined, t: Colors): Element => {
   return cell.child(status ? ICON[status] : '·');
 };
 
-const gitStatus = (g: Git, t: Colors): Element =>
-  h_flex()
+// The space's place in the list, as tmux numbers windows; the shown one inverted.
+const number = (n: number, active: boolean, t: Colors): Element =>
+  div()
+    .w(14)
+    .flex_none()
+    .text_size(11)
+    .text_center()
+    .when(active, (el) => el.bg(t.accent).text_color(t.accent_foreground).font_bold())
+    .when(!active, (el) => el.text_color(t.dim))
+    .child(String(n));
+
+// Ahead, behind and dirty, the ones that aren't zero, in brackets.
+const gitStatus = (g: Git, t: Colors): Element => {
+  const counts = [
+    [g.ahead, '↑', t.done],
+    [g.behind, '↓', t.blocked],
+    [g.dirty, '●', t.working],
+  ] as const;
+
+  const shown = counts.filter(([n]) => n > 0);
+  return h_flex()
     .flex_none()
     .gap(4)
     .text_size(11.5)
-    .when(g.ahead > 0, (el) =>
-      el.child(
-        div()
-          .text_color(t.done)
-          .child(`↑${String(g.ahead)}`),
-      ),
-    )
-    .when(g.behind > 0, (el) =>
-      el.child(
-        div()
-          .text_color(t.blocked)
-          .child(`↓${String(g.behind)}`),
-      ),
-    )
-    .when(g.dirty > 0, (el) =>
-      el.child(
-        div()
-          .text_color(t.working)
-          .child(`●${String(g.dirty)}`),
-      ),
+    .when(shown.length > 0, (el) =>
+      el
+        .child(div().text_color(t.dim).child('['))
+        .children(
+          shown.map(([n, sign, color]) =>
+            div()
+              .text_color(color)
+              .child(`${sign}${String(n)}`),
+          ),
+        )
+        .child(div().text_color(t.dim).child(']')),
     );
+};
