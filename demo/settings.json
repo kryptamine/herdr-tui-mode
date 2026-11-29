@@ -1,0 +1,11 @@
+{
+  "zoom": 1,
+  "font": "Monaspace Neon",
+  "ui_font": "Monaspace Neon",
+  "font_size": 15,
+  "appearance": "dark",
+  "telemetry": false,
+  "sounds": {
+    "enabled": false
+  }
+}

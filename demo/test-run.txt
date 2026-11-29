@@ -1,0 +1,21 @@
+[2m$ pnpm test[0m
+
+ [32m✓[0m orders › lists orders [2m(12ms)[0m
+ [32m✓[0m orders › paginates by cursor [2m(12ms)[0m
+ [32m✓[0m orders › rejects a bad cursor [2m(12ms)[0m
+ [32m✓[0m payments › charges a card [2m(12ms)[0m
+ [32m✓[0m payments › refunds in full [2m(12ms)[0m
+ [32m✓[0m payments › refunds in part [2m(12ms)[0m
+ [31m✗[0m payments › retries a declined card [2m(41ms)[0m
+ [32m✓[0m payments › stops after three retries [2m(9ms)[0m
+ [32m✓[0m webhooks › verifies the signature [2m(9ms)[0m
+ [32m✓[0m webhooks › ignores a replay [2m(9ms)[0m
+
+[31;1mFAIL[0m payments › retries a declined card
+  Expected status: 200
+  Received status: 409
+    at retry (src/retry.ts:14:11)
+    at charge (src/payments.ts:52:5)
+
+Tests: [31m1 failed[0m, [32m9 passed[0m, 10 total
+Time:  0.84s
