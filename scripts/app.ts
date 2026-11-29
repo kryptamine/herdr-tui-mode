@@ -44,7 +44,17 @@ export const ensureKeys = (): void => {
 
   const keys = readKeys(file);
   const wanted = Object.entries(readKeys(path.join(REPO, 'keys.json')));
-  const added: string[] = [];
+  const changed: string[] = [];
+  // An older keys.json bound ctrl-b in every layout; only layout:tui keeps it.
+  for (const section of ['global', 'terminal']) {
+    if (keys[section]?.['ctrl-b'] !== 'mod.open:tui') {
+      continue;
+    }
+
+    delete keys[section]['ctrl-b'];
+    changed.push(`${section}.ctrl-b removed`);
+  }
+
   for (const [section, actions] of wanted) {
     const bindings = (keys[section] ??= {});
     for (const [key, action] of Object.entries(actions)) {
@@ -53,14 +63,14 @@ export const ensureKeys = (): void => {
       }
 
       bindings[key] = action;
-      added.push(`${section}.${key} → ${action}`);
+      changed.push(`${section}.${key} → ${action}`);
     }
   }
 
-  if (added.length === 0) {
+  if (changed.length === 0) {
     return;
   }
 
   writeFileSync(file, `${JSON.stringify(keys, undefined, 2)}\n`);
-  console.log(`[sync] keys.json: ${added.join(', ')}`);
+  console.log(`[sync] keys.json: ${changed.join(', ')}`);
 };

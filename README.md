@@ -24,6 +24,8 @@ To update, ask the agent to add it again **and replace the installed `tui`**.
 Otherwise it keeps your copy and adds the new one beside it under another
 name, since the app's agent never overwrites a taken name. The `keys.json`
 merge adds only keys you don't have yet.
+`ctrl-b` now lives in `keys.json`'s `layout:tui`; an install from before
+that keeps it in `global` and `terminal` too, where it can be removed.
 
 From a clone:
 
