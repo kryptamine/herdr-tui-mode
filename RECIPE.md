@@ -75,7 +75,7 @@ column side by side.
 
 ## How it behaves
 
-- **State icon:** the worst agent status in the space. Blocked `and done` are drawn in their theme color. Working is a braille spinner at 90ms in
+- **State icon:** the worst agent status in the space. Blocked and done are drawn in their theme color. Working is a braille spinner at 90ms in
   `working`. Idle is `○`, and a space with no agent shows `·` in `dim`.
 - **Topic:** taken from the names of the space's agent panes, which
   herdr-auto-title sets to `3 · <icon> repo › topic`. The text after the last
