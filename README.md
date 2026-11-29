@@ -19,7 +19,11 @@
 
 From herdr.dev: ask the app's agent to add `herdr.dev/layouts/kryptamine/herdr-tui-mode`.
 It copies `mods/tui`, `layouts/tui.json` and the theme, and merges `keys.json`.
-Updating is the same request again.
+
+To update, ask the agent to add it again **and replace the installed `tui`**.
+Otherwise it keeps your copy and adds the new one beside it under another
+name, since the app's agent never overwrites a taken name. The `keys.json`
+merge adds only keys you don't have yet.
 
 From a clone:
 
