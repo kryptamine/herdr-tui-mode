@@ -20,8 +20,11 @@ column side by side.
   it drags the window. Over the sidebar it is empty (at least 78px, under
   macOS's window buttons), with the sidebar's 1px `border` carried up to the
   top. Then the shown space's tabs as 32px chips with 8px corners, 6px
-  apart: the number at 12.5px bold, then the name at 14px (an auto-title's
-  own `1 · <icon>` is dropped; a tab nobody named shows its number alone),
+  apart: the number at 12.5px bold, then the name at 14px. An auto-title's own
+  `1 · ` is dropped and its icon drawn before the name, in `dim` (`accent`
+  on the shown tab), in a Nerd Font: the app's font if it is one, else one
+  the machine has; with none, the icon is left out. A tab nobody named
+  shows its number alone. Chips are
   at most 280px. The shown tab sits on `raised` in a 1px `border` frame, its
   number in `accent` and its name bold; the rest have no background, the
   number in `dim` and the name in `muted`, and take `raised` on hover. A tab
@@ -134,7 +137,7 @@ column side by side.
 - `keys.json`: `"ctrl-b": "mod.open:tui"` in `layout:tui`, so other
   layouts leave ctrl-b to the shell.
 - Herdr calls: `spaces`, `panes`, `agents`, `machines`, `focused`, `layout`,
-  `window`, `run`
+  `window`, `fonts`, `settings`, `run`
   (`tab.*`, `pane.*`, `space.*`, `layout.toggle`, `terminal.select`,
   `terminal.adjust_selection`, `terminal.copy`, `terminal.clear_selection`,
   `agent.focus`, `agent.select`), `openOverlay`, `closeOverlay`, `notify`,

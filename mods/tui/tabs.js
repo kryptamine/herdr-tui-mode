@@ -3,14 +3,17 @@
 // that replaces its status dot on hover closes it.
 import { h_flex } from 'gpui-base';
 import { div } from 'gpui-kit';
-import { layout, run, spaces, window } from 'herdr';
+import { fonts, layout, run, settings, spaces, window } from 'herdr';
 import { colors } from "./colors.js";
-import { barLead, tabTitle } from "./logic.js";
+import { barLead, nerdFont, tabTitle } from "./logic.js";
 const CHIP = 32;
+const named = (v) => (typeof v === 'string' ? v : undefined);
 export class Tabs {
     pressed;
     over;
     hovered;
+    // Without a Nerd Font an icon would draw as a box: it is left out.
+    iconFont;
     // The status dot, or × while the pointer is on the tab. The slot keeps its
     // width either way, so the chip doesn't jump.
     corner(tab, t) {
@@ -110,11 +113,16 @@ export class Tabs {
             .font_bold()
             .text_color(tab.active ? t.accent : t.dim)
             .child(String(tab.index)))
-            .when(title !== undefined, (el) => el.child(div()
+            .when(title.icon !== undefined && this.iconFont !== undefined, (el) => el.child(div()
+            .flex_none()
+            .font_family(this.iconFont ?? '')
+            .text_color(tab.active ? t.accent : t.dim)
+            .child(title.icon ?? '')))
+            .when(title.name !== undefined, (el) => el.child(div()
             .min_w(0)
             .truncate()
             .when(tab.active, (d) => d.font_bold())
-            .child(title ?? '')))
+            .child(title.name ?? '')))
             .when(tab.zoomed, (el) => el.child(div()
             .flex_none()
             .px(4)
@@ -126,7 +134,8 @@ export class Tabs {
             .child(this.corner(tab, t));
     }
     init() {
-        // Everything it draws is live app state.
+        const s = settings();
+        this.iconFont = nerdFont([named(s.ui_font), named(s.font)], fonts());
     }
     render(_cx) {
         const t = colors();

@@ -4,17 +4,21 @@
 
 import { h_flex } from 'gpui-base';
 import { div, type Context, type Element } from 'gpui-kit';
-import { layout, run, spaces, window, type TabInfo } from 'herdr';
+import { fonts, layout, run, settings, spaces, window, type TabInfo } from 'herdr';
 
 import { colors, type Colors } from './colors.ts';
-import { barLead, tabTitle, type LayoutNode } from './logic.ts';
+import { barLead, nerdFont, tabTitle, type LayoutNode } from './logic.ts';
 
 const CHIP = 32;
+
+const named = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
 export class Tabs {
   private pressed: string | undefined;
   private over: string | undefined;
   private hovered: string | undefined;
+  // Without a Nerd Font an icon would draw as a box: it is left out.
+  private iconFont: string | undefined;
 
   // The status dot, or × while the pointer is on the tab. The slot keeps its
   // width either way, so the chip doesn't jump.
@@ -127,13 +131,22 @@ export class Tabs {
           .text_color(tab.active ? t.accent : t.dim)
           .child(String(tab.index)),
       )
-      .when(title !== undefined, (el) =>
+      .when(title.icon !== undefined && this.iconFont !== undefined, (el) =>
+        el.child(
+          div()
+            .flex_none()
+            .font_family(this.iconFont ?? '')
+            .text_color(tab.active ? t.accent : t.dim)
+            .child(title.icon ?? ''),
+        ),
+      )
+      .when(title.name !== undefined, (el) =>
         el.child(
           div()
             .min_w(0)
             .truncate()
             .when(tab.active, (d) => d.font_bold())
-            .child(title ?? ''),
+            .child(title.name ?? ''),
         ),
       )
       .when(tab.zoomed, (el) =>
@@ -152,7 +165,8 @@ export class Tabs {
   }
 
   init(): void {
-    // Everything it draws is live app state.
+    const s = settings();
+    this.iconFont = nerdFont([named(s.ui_font), named(s.font)], fonts());
   }
 
   render(_cx: Context): Element {
