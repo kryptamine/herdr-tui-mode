@@ -99,3 +99,17 @@ test('every hint group fits in eight rows', () => {
     assert.ok(g.keys.length <= 8, g.name);
   }
 });
+
+test('alt-digits show that agent, in the agents list order', () => {
+  assert.deepEqual(press('3', { alt: true }, '£', 'alt-3'), {
+    run: ['agent.select', { index: 3 }],
+  });
+});
+
+// Option types a symbol on a Mac; the keystroke, not the character, picks the popup.
+test('alt-g opens lazygit in a popup', () => {
+  assert.deepEqual(press('g', { alt: true }, '©', 'alt-g'), {
+    special: 'popup',
+    program: 'lazygit',
+  });
+});

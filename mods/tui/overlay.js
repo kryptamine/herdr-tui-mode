@@ -6,7 +6,7 @@ import { div, } from 'gpui-kit';
 import { CopyMode } from "./copy.js";
 import { colors } from "./colors.js";
 import { card, hintLine } from "./hint.js";
-import { cyclePane, editScrollback, newWorktree, openAttention, showSpaces } from "./actions.js";
+import { cyclePane, editScrollback, newWorktree, openAttention, openPopup, showSpaces, } from "./actions.js";
 import { DIRECTIONS, keyName, tabInsets, prefixAction, PREFIX_GROUPS, } from "./logic.js";
 const STEP = 40;
 // A popup is as tall as its content, up to mod.json's height, and as wide as
@@ -66,6 +66,10 @@ const runOnce = (act) => {
         }
         case 'scrollback': {
             editScrollback();
+            return;
+        }
+        case 'popup': {
+            void openPopup(act.program);
             return;
         }
     }
