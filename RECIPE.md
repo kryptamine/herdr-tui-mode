@@ -113,7 +113,10 @@ column side by side.
     a toast with the line count, and leaves. Keys move the cursor at once;
     the selection catches up with the latest, so held keys don't queue up.
   - Search: `/` and `?` search forward and back, smartcase; `n`/`N` repeat.
-  - `q`/Esc leave. Leaving without a copy clears the selection.
+  - `q`/Esc leave. Leaving without a copy clears the selection. Copy mode
+    also leaves when focus moves to another terminal or its own closes.
+  - `l` stops at a line's text end, as in vim. It works on the alternate
+    screen too (`less`, `vim`), over that screen alone.
 
 ## Built from
 
@@ -144,7 +147,7 @@ column side by side.
   `exec`, `hc`, `localStorage` for the folds, and the repo watch the shipped
   `spaces` mod uses.
 - Programs it runs: `git` (status, rev-parse, ahead/behind) in each space's
-  folder; `hc read <terminal> --lines 100000` for copy mode and `prefix+e`;
+  folder; `hc read <terminal> --lines 100000 --json` for copy mode and `prefix+e`;
   `$EDITOR` (or `vi`) on a temp file from `mktemp`; `hc run --bg --rm` for
   lazygit, btop and yazi when their keys are pressed. It makes no network
   calls and reads no files outside its folder, apart from that temp file.
@@ -163,8 +166,9 @@ column side by side.
 - Copy mode reads text through `hc read`, whose history differs from the
   app's. Rows are lined up at the program's cursor on entry, which is assumed
   to be on the last line with text. Wide characters shift columns.
-  `focused().selection` lags each command by a few ms, so the mod waits for
-  it to settle.
+  A terminal's selection lags each command by a few ms, so the mod waits for
+  it to settle. The app's `adjust_selection` skips blanks: a `down` passes
+  a blank row and a `right` past a line's text wraps, so the mod steps back.
 - The app has no store for `$topic`: it exists only as pane names, from
   herdr-auto-title. Without that integration, row 2 is mostly empty.
 - A popup opens only at the top or at a point, 9px in from the window's top

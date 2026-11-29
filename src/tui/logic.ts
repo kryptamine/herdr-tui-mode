@@ -553,7 +553,7 @@ const repeat = (direction: Direction, times: number): Direction[] =>
   Array.from({ length: times }, () => direction);
 
 // The adjust steps that walk a selection's end between cells. Rows go first:
-// an up or down keeps the column, and a right is held back past a line's text.
+// an up or down keeps the column.
 export const path = (from: Cell, to: Cell, cols: number): Direction[] => {
   const rows = repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row));
   if (to.col === from.col) {
@@ -569,6 +569,22 @@ export const path = (from: Cell, to: Cell, cols: number): Direction[] => {
   }
 
   return [...rows, ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col))];
+};
+
+// The steps back from where the app took an end past `target`: a down skips
+// a blank row, and a right past a line's text wraps to the next row. A left
+// from a row's start lands on the text's last cell above, vim's `l` limit.
+export const detour = (actual: Cell, target: Cell): Direction[] => {
+  const rows = actual.row - target.row;
+  if (rows <= 0) {
+    return [];
+  }
+
+  if (actual.col === target.col) {
+    return repeat('up', rows);
+  }
+
+  return actual.col < target.col ? ['line_start', ...repeat('up', rows - 1), 'left'] : [];
 };
 
 // Lines to scroll a view of `len` rows from `offset` so it shows `row`.

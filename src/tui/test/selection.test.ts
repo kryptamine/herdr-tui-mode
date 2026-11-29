@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { path, scrollBy, span, step, toggleMode, type Cell, type CopyState } from '../logic.ts';
+import {
+  detour,
+  path,
+  scrollBy,
+  span,
+  step,
+  toggleMode,
+  type Cell,
+  type CopyState,
+} from '../logic.ts';
 
 const at = (row: number, col: number): Cell => ({
   row,
@@ -90,6 +99,25 @@ test('path walks rows, then columns', () => {
 test('path reaches a line edge in one step', () => {
   assert.deepEqual(path(at(1, 4), at(2, 19), 20), ['down', 'line_end']);
   assert.deepEqual(path(at(1, 4), at(1, 0), 20), ['line_start']);
+});
+
+// A down onto a blank row lands a row further; up keeps the column.
+test('detour climbs back from a skipped blank row', () => {
+  assert.deepEqual(detour(at(2, 5), at(1, 5)), ['up']);
+  assert.deepEqual(detour(at(4, 110), at(2, 110)), ['up', 'up']);
+});
+
+// A right past `short` wraps to the next row; a left from its start stops on
+// the `t`, so the end stays on its line as vim's `l` does.
+test('detour returns a wrapped right to the text end above', () => {
+  assert.deepEqual(detour(at(3, 3), at(2, 8)), ['line_start', 'left']);
+  assert.deepEqual(detour(at(4, 1), at(2, 8)), ['line_start', 'up', 'left']);
+});
+
+test('detour leaves an end that reached or stopped short of its row', () => {
+  assert.deepEqual(detour(at(2, 4), at(2, 8)), []);
+  assert.deepEqual(detour(at(2, 8), at(2, 8)), []);
+  assert.deepEqual(detour(at(1, 0), at(2, 0)), []);
 });
 
 test('scrollBy brings a row into view, and leaves a shown one', () => {
