@@ -34,6 +34,8 @@ export class Sidebar {
     pressed;
     over;
     rows = [];
+    // Whether the last frame drew the keyboard as here.
+    drawnFocused = false;
     scroll = ScrollHandle.new();
     handle;
     // The space under the keyboard cursor while navigating.
@@ -486,6 +488,16 @@ export class Sidebar {
     }
     init(cx) {
         this.handle = cx.focus_handle();
+        // Nothing redraws the list when a click elsewhere takes the keyboard:
+        // poll for it, or the navigation hint and cursor stay on screen.
+        cx.timer.every(250, (cx) => {
+            const now = this.handle?.is_focused() ?? false;
+            if (now === this.drawnFocused)
+                return;
+            if (!now)
+                this.cursor = undefined;
+            cx.notify();
+        });
         if (checking())
             return;
         cx.timer.every(250, (cx) => {
@@ -527,6 +539,7 @@ export class Sidebar {
             return [...head, ...mine.map((r) => this.row(r, t, ag, ps))];
         });
         const focusedNow = this.handle?.is_focused() ?? false;
+        this.drawnFocused = focusedNow;
         return v_flex()
             .id('tui-spaces')
             .map((el) => (this.handle ? el.track_focus(this.handle) : el))
