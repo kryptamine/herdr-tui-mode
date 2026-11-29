@@ -116,15 +116,6 @@ export class Overlay {
   private busy = false;
   private handle: FocusHandle | undefined;
 
-  private key(e: KeyEvent, cx: Context): void {
-    if (this.busy) return;
-    const k = keyName(e);
-    if (this.copy) this.copy.key(e, k);
-    else if (this.mode === 'resize') resize(k);
-    else this.prefix(k, cx);
-    cx.notify();
-  }
-
   private prefix(k: string, cx: Context): void {
     const act = prefixAction(k);
     if ('close' in act) {
@@ -170,6 +161,15 @@ export class Overlay {
     return this.mode === 'resize' ? hintLine(t, RESIZE_HINTS) : grid(t);
   }
 
+  press(e: KeyEvent, cx: Context): void {
+    if (this.busy) return;
+    const k = keyName(e);
+    if (this.copy) this.copy.key(e, k);
+    else if (this.mode === 'resize') resize(k);
+    else this.prefix(k, cx);
+    cx.notify();
+  }
+
   init(cx: AsyncContext): void {
     const handle = cx.focus_handle();
     this.handle = handle;
@@ -195,7 +195,7 @@ export class Overlay {
         .map((el) => (this.handle ? el.track_focus(this.handle) : el))
         .on_key_down((e, cx) => {
           cx.stop_propagation();
-          this.key(e, cx);
+          this.press(e, cx);
         })
         // A press beside the card closes it, as one outside the popup would.
         .on_mouse_down('left', () => {
