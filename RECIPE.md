@@ -26,8 +26,14 @@ Left to right, the layout is `main`'s with three changes:
   - Row 2, 16px: the topic, 12px bold.
 
   With remote machines, each machine is headed by a 20px `── name ────` rule
-  at 11px in `dim`, the line in `border` to the right edge. A worktree sits
-  under its main checkout behind `├─`/`└─`. The shown space has a 2px
+  at 11px in `dim`, the line in `border` to the right edge. A machine still
+  connecting shows `◐` in `working`, one that can't be reached `unreachable`
+  in `blocked`; its git isn't read until it is back. A click on the rule
+  folds the machine to `─▸ name ──── <state icon> <count>`: its worst agent
+  and how many spaces it hides, the name in `accent` if the shown space is
+  among them. A worktree sits under its main checkout behind `├─`/`└─`, and
+  the main checkout's row ends in `▾`, which folds them to `▸n`; folded, its
+  state icon counts theirs too. Folds outlive the app. The shown space has a 2px
   `accent` left edge on `raised`. The row under the keyboard
   cursor is `selected`. Rows drag to reorder within a machine, and a right
   click opens the shipped space menu.
@@ -43,8 +49,8 @@ Left to right, the layout is `main`'s with three changes:
   `RESIZE`, `COPY`), `ctrl-b` bold beside `PREFIX`, and the help in `dim`
   on the right. Under it, key and label
   pairs: the key bold in `accent`, the label in `muted`, at 12px. Prefix mode
-  lays them out in five columns headed `── tabs`, `── panes`, `── arrange`,
-  `── spaces`, `── more` in `dim`. Copy mode ends with a vim-style status
+  lays them out in six columns headed `── tabs`, `── panes`, `── arrange`,
+  `── spaces`, `── more`, `── popups` in `dim`; alt keys show as `⌥`. Copy mode ends with a vim-style status
   line: `-- VISUAL --` or `-- V-LINE --`, or the query being typed, then the
   last search and the cursor as `L12:C4`. A click beside the card closes it.
 - **Theme** `gruber-darker-renaissance`: background `#000000`, text
@@ -66,12 +72,16 @@ Left to right, the layout is `main`'s with three changes:
   - Modes: `r` resize, `[` copy.
   - Window: `b` toggles the sidebar. `g` opens the picker. `w` gives the
     spaces list the keyboard (`j`/`k` or arrows move, `1-9` or Enter shows
-    the space, Esc goes back).
+    the space, Space folds its worktrees, Esc goes back).
   - Spaces: `N` new, `W` rename, `D` close (asks first). `G` opens the shipped
     worktree dialog.
   - Other: `s` settings, `?` all keys. `e` opens the focused terminal's
     scrollback in `$EDITOR` in a new tab. `o` jumps to the latest blocked or
-    done agent.
+    done agent, `alt-1`…`alt-9` to that agent in the agents list's order.
+  - Popups: `alt-g` lazygit, `alt-b` btop, `alt-f` yazi, each in a terminal
+    of its own in a dialog over the window (80% of it), on the focused
+    space's machine and in the focused terminal's folder. It closes when the
+    program quits; one that isn't installed says so in a toast.
   - `q` and `R` are listed as skipped.
   - Any other key, and Esc, closes the hint and does nothing. `ctrl-b` again
     toggles it closed.
@@ -102,22 +112,26 @@ Left to right, the layout is `main`'s with three changes:
   `agents`, `tabs`, `pane`, `files`, `changes`, `workspace-status`, and from
   keys `picker` and `worktree`.
 - `themes/gruber-darker-renaissance.json`: the theme the layout names.
-- `keys.json`: `"ctrl-b": "mod.open:tui"` in `global` and `terminal`.
-- Herdr calls: `spaces`, `panes`, `agents`, `focused`, `run` (`tab.*`,
-  `pane.*`, `space.*`, `layout.toggle`, `terminal.select`,
+- `keys.json`: `"ctrl-b": "mod.open:tui"` in `layout:tui`, so other
+  layouts leave ctrl-b to the shell.
+- Herdr calls: `spaces`, `panes`, `agents`, `machines`, `focused`, `run`
+  (`tab.*`, `pane.*`, `space.*`, `layout.toggle`, `terminal.select`,
   `terminal.adjust_selection`, `terminal.copy`, `terminal.clear_selection`,
-  `agent.focus`), `openOverlay`, `closeOverlay`, `exec`, and the repo watch
-  the shipped `spaces` mod uses.
+  `agent.focus`, `agent.select`), `openOverlay`, `closeOverlay`, `notify`,
+  `exec`, `hc`, `localStorage` for the folds, and the repo watch the shipped
+  `spaces` mod uses.
 - Programs it runs: `git` (status, rev-parse, ahead/behind) in each space's
   folder; `hc read <terminal> --lines 100000` for copy mode and `prefix+e`;
-  `$EDITOR` (or `vi`) on a temp file from `mktemp`. It makes no network
+  `$EDITOR` (or `vi`) on a temp file from `mktemp`; `hc run --bg --rm` for
+  lazygit, btop and yazi when their keys are pressed. It makes no network
   calls and reads no files outside its folder, apart from that temp file.
 - The source is TypeScript in `src/tui/`. `mods/tui/*.js` is its `tsc` build,
   which is what the app loads.
 
 ## Watch out
 
-- `ctrl-b` is taken from shells, where it is readline's back-char.
+- `ctrl-b` is taken from shells while the `tui` layout shows, where it is
+  readline's back-char.
 - The app closes a popup on Esc itself. In copy mode, Esc can't first clear the
   selection; the mod clears it when the popup closes.
 - Prefix keys match the typed character. Russian letters act as the QWERTY
@@ -148,3 +162,6 @@ Left to right, the layout is `main`'s with three changes:
 - Each space shows its branch. A repo with an uncommitted file shows `●1`, and
   a running agent spins in its space's row.
 - `ctrl-b w`, then `j`, Enter, shows the next space.
+- With another layout shown, `ctrl-b` in a shell moves the cursor back.
+- `ctrl-b alt-g` opens lazygit over the window; `q` in it closes the dialog.
+- A click on a machine's rule folds its spaces; another unfolds them.
