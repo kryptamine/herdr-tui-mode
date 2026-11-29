@@ -15,6 +15,13 @@
 
 <img src="assets/tour.gif" alt="The ctrl-b hint, a split, a border resized, then copy mode: a search for FAIL, five lines selected and copied" width="100%">
 
+## Works with
+
+[herdr-auto-title](https://github.com/kryptamine/herdr-auto-title) names
+tabs and agent panes `1 · <icon> repo › topic`. The tab bar shows the icon,
+in a Nerd Font, and the sidebar takes the topic under each space from it.
+Without it, tabs show their number and row 2 of the sidebar is mostly empty.
+
 ## Install
 
 From herdr.dev: ask the app's agent to add `herdr.dev/layouts/kryptamine/herdr-tui-mode`.
