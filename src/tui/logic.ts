@@ -875,6 +875,7 @@ export type TopicTab = {
   active: boolean;
 };
 export type TopicSpace = {
+  name?: string;
   tabs?: readonly TopicTab[];
 };
 export type TopicPane = {
@@ -883,14 +884,22 @@ export type TopicPane = {
   name: string | null;
 };
 
-// A space's $topic: its agent panes' names (auto-title names them after the
-// agent's topic), active tab first; else the active tab's "repo › topic".
+// A space's $topic, active tab first: an agent pane's name, else the name of
+// a tab an agent runs in (auto-title names either after the agent's topic);
+// else the active tab's "repo › topic".
 export const spaceTopic = (space: TopicSpace, panes: readonly TopicPane[]): string | undefined => {
   const tabs = [...(space.tabs ?? [])].toSorted((a, b) => Number(b.active) - Number(a.active));
   for (const t of tabs) {
-    const agent = panes.find((p) => p.tab === t.id && p.status && p.name);
-    if (agent) {
-      return topicFromName(agent.name);
+    const agents = panes.filter((p) => p.tab === t.id && p.status);
+    const named = agents.find((p) => p.name);
+    if (named) {
+      return topicFromName(named.name);
+    }
+
+    // A tab still called after its space has no topic yet.
+    const topic = agents.length > 0 && t.named ? topicFromName(t.name) : undefined;
+    if (topic && topic !== space.name) {
+      return topic;
     }
   }
 

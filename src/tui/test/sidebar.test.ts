@@ -141,3 +141,36 @@ test('sidebar sizes follow the terminal font', () => {
   assert.equal(sidebarSizes(undefined).name, 14.5);
   assert.equal(sidebarSizes(40).name, 23);
 });
+
+const agentTab = (name: string): TopicSpace => ({
+  name: 'herdr-tui-mode',
+  tabs: [
+    {
+      id: 'a',
+      name,
+      named: true,
+      active: true,
+    },
+  ],
+});
+
+const working: TopicPane = {
+  tab: 'a',
+  status: 'working',
+  name: null,
+};
+
+// auto-title may name an agent's tab after its topic alone, with no "repo ›".
+test("space topic takes an agent tab's name, unless it is the space's", () => {
+  assert.equal(spaceTopic(agentTab('1 ·  Sidebar font size'), [working]), 'Sidebar font size');
+  assert.equal(spaceTopic(agentTab('3 ·  herdr-tui-mode'), [working]), undefined);
+  assert.equal(
+    spaceTopic(agentTab('1 ·  Sidebar font size'), [
+      {
+        ...working,
+        status: null,
+      },
+    ]),
+    undefined,
+  );
+});

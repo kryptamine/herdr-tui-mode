@@ -84,9 +84,11 @@ column side by side.
 - **State icon:** the worst agent status in the space. Blocked is `!` and done `●`, each in its theme color. Working is a braille spinner at 90ms in
   `working`. Idle is `○`, and a space with no agent leaves the icon blank.
 - **Topic:** taken from the names of the space's agent panes, which
-  herdr-auto-title sets to `3 · <icon> repo › topic`. The text after the last
-  `›` is used, active tab first. Without an agent, it comes from an active
-  tab named `repo › topic`; otherwise row 3 is left out.
+  herdr-auto-title sets to `3 · <icon> repo › topic`, else from the name of a
+  tab an agent runs in (`1 · <icon> topic`), active tab first. The text after
+  the last `›` is used; a tab still named after its space gives none. Without
+  an agent, it comes from an active tab named `repo › topic`; otherwise row 3
+  is left out.
 - **Prefix (`ctrl-b`, then one key):**
   - Tabs: `c` new, `n`/`p` next/previous, `1-9` select, `T` rename, `X` close.
   - Panes: `v` splits right, `-` splits down. `h j k l` focus, `H J K L` swap.
