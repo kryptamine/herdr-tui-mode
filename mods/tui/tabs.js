@@ -6,7 +6,7 @@ import { div } from 'gpui-kit';
 import { layout, run, spaces, window } from 'herdr';
 import { colors } from "./colors.js";
 import { barLead, tabTitle } from "./logic.js";
-const CHIP = 26;
+const CHIP = 32;
 export class Tabs {
     pressed;
     over;
@@ -17,15 +17,15 @@ export class Tabs {
         const slot = div()
             .id(`tui-tab-x-${tab.id}`)
             .flex_none()
-            .w(14)
-            .h(14)
+            .w(16)
+            .h(16)
             .flex()
             .items_center()
             .justify_center();
         if (this.hovered === tab.id) {
             return slot
                 .rounded(4)
-                .text_size(12)
+                .text_size(14)
                 .text_color(t.dim)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .on_mouse_down('left', (_e, cx) => {
@@ -39,8 +39,8 @@ export class Tabs {
         }
         const mark = tab.status && tab.status !== 'idle' ? tab.status : undefined;
         return slot.when(mark !== undefined, (el) => el.child(div()
-            .w(6)
-            .h(6)
+            .w(7)
+            .h(7)
             .rounded_full()
             .bg(t[mark ?? 'idle'])));
     }
@@ -51,13 +51,13 @@ export class Tabs {
             .id(`tui-tab-${tab.id}`)
             .relative()
             .flex_none()
-            .max_w(240)
+            .max_w(280)
             .h(CHIP)
-            .pl(10)
-            .pr(6)
-            .gap(7)
+            .pl(14)
+            .pr(8)
+            .gap(8)
             .items_center()
-            .rounded(6)
+            .rounded(8)
             .border_1()
             .when(tab.active, (el) => el.bg(t.raised).border_color(t.border).text_color(t.foreground))
             .when(!tab.active, (el) => el
@@ -106,7 +106,7 @@ export class Tabs {
         })
             .child(div()
             .flex_none()
-            .text_size(11)
+            .text_size(12.5)
             .font_bold()
             .text_color(tab.active ? t.accent : t.dim)
             .child(String(tab.index)))
@@ -119,7 +119,7 @@ export class Tabs {
             .flex_none()
             .px(4)
             .rounded(3)
-            .text_size(10)
+            .text_size(11)
             .bg(t.selected)
             .text_color(t.muted)
             .child('zoom')))
@@ -143,7 +143,7 @@ export class Tabs {
             .bg(t.chrome)
             .border_b_1()
             .border_color(t.border)
-            .text_size(12.5)
+            .text_size(14)
             .on_mouse_up('left', (_e, cx) => {
             this.pressed = undefined;
             this.over = undefined;
@@ -153,8 +153,8 @@ export class Tabs {
             .child(h_flex()
             .flex_1()
             .min_w(0)
-            .px(8)
-            .gap(4)
+            .px(10)
+            .gap(6)
             .items_center()
             .overflow_x_hidden()
             .children(tabs.map((tab) => this.tab(tab, t)))
@@ -166,8 +166,8 @@ export class Tabs {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(6)
-            .text_size(15)
+            .rounded(8)
+            .text_size(18)
             .text_color(t.dim)
             .hover((s) => s.bg(t.raised).text_color(t.accent))
             .on_click(() => {
