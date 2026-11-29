@@ -1,7 +1,7 @@
 {
   "zoom": 1,
-  "font": "Monaspace Neon",
-  "ui_font": "Monaspace Neon",
+  "font": "JetBrainsMono Nerd Font",
+  "ui_font": "JetBrainsMono Nerd Font",
   "font_size": 15,
   "appearance": "dark",
   "telemetry": false,

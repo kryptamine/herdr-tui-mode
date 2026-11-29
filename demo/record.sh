@@ -66,8 +66,12 @@ api=$(do_ space.new --folder "$HOME/work/api")
 web=$(do_ space.new --folder "$HOME/work/web" --focus false)
 do_ space.new --folder "$HOME/work/infra" --focus false >/dev/null
 do_ space.new --folder "$HOME/work/docs" --focus false >/dev/null
-do_ tab.rename --id "$(json o.tab <<<"$api")" --name 'api › retry declined cards' >/dev/null
-do_ tab.rename --id "$(json o.tab <<<"$web")" --name 'web › checkout flow' >/dev/null
+# Tab names as herdr-auto-title writes them: place, Nerd Font icon, repo › topic.
+shell=$(printf '\xef\x84\xa0') # U+F120, its shell icon
+logs=$(printf '\xef\x80\xad')  # U+F02D
+do_ tab.rename --id "$(json o.tab <<<"$api")" --name "1 · $shell api › retry declined cards" >/dev/null
+do_ tab.rename --id "$(json o.tab <<<"$web")" --name "1 · $shell web › checkout flow" >/dev/null
+do_ tab.new --space "$(json o.space <<<"$api")" --folder "$HOME/work/api" --name "2 · $logs api › logs" --focus false >/dev/null
 hc send "$(json o.terminal <<<"$api")" 'clear; cat .test-run.txt' >/dev/null
 sleep 2
 
