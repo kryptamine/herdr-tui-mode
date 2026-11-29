@@ -15,7 +15,14 @@ import {
 import { CopyMode } from './copy.ts';
 import { colors, type Colors } from './colors.ts';
 import { card, hintLine, type Title } from './hint.ts';
-import { cyclePane, editScrollback, newWorktree, openAttention, showSpaces } from './actions.ts';
+import {
+  cyclePane,
+  editScrollback,
+  newWorktree,
+  openAttention,
+  openPopup,
+  showSpaces,
+} from './actions.ts';
 import {
   DIRECTIONS,
   keyName,
@@ -105,6 +112,11 @@ const runOnce = (act: Exclude<PrefixAction, CloseAction | ModeAction>): void => 
 
     case 'scrollback': {
       editScrollback();
+      return;
+    }
+
+    case 'popup': {
+      void openPopup(act.program);
       return;
     }
   }

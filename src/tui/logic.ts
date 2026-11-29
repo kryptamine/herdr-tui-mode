@@ -31,10 +31,15 @@ export type CycleAction = {
 export type SpecialAction = {
   special: 'spaces' | 'worktree' | 'scrollback' | 'attention';
 };
+export type PopupAction = {
+  special: 'popup';
+  program: string;
+};
 export type CloseAction = {
   close: true;
 };
-export type PrefixAction = RunAction | ModeAction | CycleAction | SpecialAction | CloseAction;
+export type PrefixAction =
+  RunAction | ModeAction | CycleAction | SpecialAction | PopupAction | CloseAction;
 
 export type PrefixBinding = {
   key: string;
@@ -99,6 +104,16 @@ export type PrefixGroup = {
 
 const run = (name: string, args: Record<string, unknown> = {}): RunAction => ({
   run: [name, args],
+});
+
+const popup = (key: string, program: string): PrefixBinding => ({
+  key: `alt-${key}`,
+  show: `⌥${key}`,
+  label: program,
+  act: {
+    special: 'popup',
+    program,
+  },
 });
 
 // The TUI's prefix keymap as the hint shows it: a column per group.
@@ -303,6 +318,11 @@ export const PREFIX_GROUPS: readonly PrefixGroup[] = [
         act: { special: 'attention' },
       },
       {
+        key: 'alt-1-9',
+        show: '⌥1-9',
+        label: 'agent N',
+      },
+      {
         key: 'q',
         label: 'detach (skip)',
         skip: true,
@@ -314,6 +334,10 @@ export const PREFIX_GROUPS: readonly PrefixGroup[] = [
       },
     ],
   },
+  {
+    name: 'popups',
+    keys: [popup('g', 'lazygit'), popup('b', 'btop'), popup('f', 'yazi')],
+  },
 ];
 
 const PREFIX: readonly PrefixBinding[] = PREFIX_GROUPS.flatMap((g) => g.keys);
@@ -324,6 +348,12 @@ const BY_KEY = new Map(PREFIX.flatMap((b) => (b.act ? [[b.key, b.act] as const] 
 export const prefixAction = (k: string): PrefixAction => {
   if (/^[1-9]$/.test(k)) {
     return run('tab.select', { index: Number(k) });
+  }
+
+  // In the agents list's order.
+  const agent = /^alt-([1-9])$/.exec(k)?.[1];
+  if (agent) {
+    return run('agent.select', { index: Number(agent) });
   }
 
   return BY_KEY.get(k) ?? { close: true };
