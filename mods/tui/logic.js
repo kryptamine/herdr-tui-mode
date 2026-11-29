@@ -247,6 +247,29 @@ export const DIRECTIONS = {
     up: 'up',
     right: 'right',
 };
+// ---- Copy-mode selection steps: the app's adjust_selection directions ----
+const repeat = (direction, times) => Array.from({ length: Math.max(0, times) }, () => direction);
+// From one cell to another: rows first, since an up or down keeps the column
+// and a left or right is held back past a line's text.
+export const walk = (from, to) => [
+    ...repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row)),
+    ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col)),
+];
+// A line-wise selection, anchored on a row, as the cell to select first and
+// the steps from it. The app's own line mode drops to cells once its end moves.
+export const lineSpan = (anchor, row) => {
+    const down = row >= anchor.row;
+    return {
+        at: {
+            row: anchor.row,
+            col: down ? 0 : anchor.col,
+        },
+        steps: [
+            ...repeat(down ? 'down' : 'up', Math.abs(row - anchor.row)),
+            down ? 'line_end' : 'line_start',
+        ],
+    };
+};
 const MOTIONS = new Set(['w', 'b', 'e', 'W', 'B', 'E', '{', '}']);
 export const isMotion = (k) => MOTIONS.has(k);
 // 0: blank (line ends count as blank), 1: word chars, 2: punctuation.

@@ -300,6 +300,40 @@ export const DIRECTIONS: Readonly<Record<string, string>> = {
   right: 'right',
 };
 
+// ---- Copy-mode selection steps: the app's adjust_selection directions ----
+
+const repeat = (direction: string, times: number): string[] =>
+  Array.from({ length: Math.max(0, times) }, () => direction);
+
+// From one cell to another: rows first, since an up or down keeps the column
+// and a left or right is held back past a line's text.
+export const walk = (from: Cell, to: Cell): string[] => [
+  ...repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row)),
+  ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col)),
+];
+
+// A line-wise selection, anchored on a row, as the cell to select first and
+// the steps from it. The app's own line mode drops to cells once its end moves.
+export const lineSpan = (
+  anchor: Cell,
+  row: number,
+): {
+  at: Cell;
+  steps: string[];
+} => {
+  const down = row >= anchor.row;
+  return {
+    at: {
+      row: anchor.row,
+      col: down ? 0 : anchor.col,
+    },
+    steps: [
+      ...repeat(down ? 'down' : 'up', Math.abs(row - anchor.row)),
+      down ? 'line_end' : 'line_start',
+    ],
+  };
+};
+
 // ---- Copy-mode motions over the terminal's text (rows as strings) ----
 
 export type Motion = 'w' | 'b' | 'e' | 'W' | 'B' | 'E' | '{' | '}';

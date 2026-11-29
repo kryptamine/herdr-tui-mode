@@ -7,7 +7,16 @@ import { div, type AsyncContext, type Context, type Element, type KeyEvent } fro
 import { hintLine } from './hint.ts';
 import { halfPage } from './actions.ts';
 import { type Colors } from './colors.ts';
-import { DIRECTIONS, find, isMotion, motion, type Cell, type Motion } from './logic.ts';
+import {
+  DIRECTIONS,
+  find,
+  isMotion,
+  lineSpan,
+  motion,
+  walk,
+  type Cell,
+  type Motion,
+} from './logic.ts';
 
 type Selection = {
   start: Cell;
@@ -15,6 +24,20 @@ type Selection = {
 };
 
 type Job = (cx: AsyncContext) => Promise<void>;
+
+type Task = {
+  job: Job;
+};
+
+// A move is queued as a count, so a held key's repeats run as one batch.
+type Move = {
+  move: string;
+  times: number;
+};
+
+type Entry = Task | Move;
+
+type Step = [command: string, args: Record<string, unknown>];
 
 type Query = {
   dir: 1 | -1;
@@ -70,6 +93,13 @@ const cellText = (c: Cell): string => `L${String(c.row + 1)}:C${String(c.col + 1
 
 const snapshot = (): string => JSON.stringify(selection());
 
+const adjustStep = (direction: string): Step => [
+  'terminal.adjust_selection',
+  {
+    direction,
+  },
+];
+
 export class CopyMode {
   private selecting = false;
   private line = false;
@@ -79,7 +109,9 @@ export class CopyMode {
   private note = '';
   private copied = false;
   private cursorRow: number | undefined;
-  private readonly jobs: Job[] = [];
+  // V's anchor row, and its line's last cell: the start when going up.
+  private lineAnchor: Cell | undefined;
+  private readonly jobs: Entry[] = [];
   private wake: (() => void) | undefined;
   private readonly term: string;
   private readonly exit: () => void;
@@ -94,21 +126,44 @@ export class CopyMode {
       await new Promise<void>((resolve) => {
         this.wake = resolve;
       });
-    const job = this.jobs.shift();
+    const entry = this.jobs.shift();
     try {
-      await job?.(cx);
+      if (entry && 'job' in entry) await entry.job(cx);
+      else if (entry) await this.move(cx, entry.move, entry.times);
     } catch (error) {
       console.log('tui copy:', error);
     }
   }
 
-  private enqueue(job: Job): void {
-    this.jobs.push(job);
+  private enqueue(entry: Entry): void {
+    const last = this.jobs.at(-1);
+    if (last && 'move' in entry && 'move' in last && last.move === entry.move)
+      last.times += entry.times;
+    else this.jobs.push(entry);
     this.wake?.();
     this.wake = undefined;
   }
 
-  private handler(k: string): Job | undefined {
+  private handler(k: string): Entry | undefined {
+    const job = this.jobHandler(k);
+    if (job)
+      return {
+        job,
+      };
+    if (k === 'ctrl-u' || k === 'ctrl-d')
+      return {
+        move: k === 'ctrl-u' ? 'up' : 'down',
+        times: halfPage(this.term),
+      };
+    const direction = ADJUST[k];
+    if (!direction) return undefined;
+    return {
+      move: direction,
+      times: 1,
+    };
+  }
+
+  private jobHandler(k: string): Job | undefined {
     switch (k) {
       case 'escape': {
         return (cx) => this.escape(cx);
@@ -136,19 +191,12 @@ export class CopyMode {
         return (cx) => this.lines(cx);
       }
 
-      case 'ctrl-u':
-      case 'ctrl-d': {
-        return (cx) => this.move(cx, k === 'ctrl-u' ? 'up' : 'down', halfPage(this.term));
-      }
-
       case 'n':
       case 'N': {
         return (cx) => this.search(cx, k === 'n' ? this.dir : this.reverse());
       }
     }
 
-    const direction = ADJUST[k];
-    if (direction) return (cx) => this.move(cx, direction);
     if (isMotion(k)) return (cx) => this.textMotion(cx, k);
     return undefined;
   }
@@ -179,21 +227,65 @@ export class CopyMode {
     await this.collapse(cx);
   }
 
+  // v in V-line goes charwise, keeping the selection.
   private async toggle(cx: AsyncContext): Promise<void> {
+    if (this.line) {
+      this.line = false;
+      return;
+    }
+
     this.selecting = !this.selecting;
-    this.line = false;
     if (!this.selecting) await this.collapse(cx);
   }
 
   private async lines(cx: AsyncContext): Promise<void> {
-    const at = cursor();
-    if (at)
-      await this.sel(cx, 'terminal.select', {
-        at,
-        mode: 'line',
-      });
+    const now = selection();
+    if (!now) return;
+    if (this.line) {
+      this.line = false;
+      this.selecting = false;
+      await this.collapse(cx);
+      return;
+    }
+
+    const row = this.selecting ? now.start.row : now.end.row;
+    await this.apply(cx, [
+      [
+        'terminal.select',
+        {
+          at: {
+            row,
+            col: 0,
+          },
+        },
+      ],
+      adjustStep('line_end'),
+    ]);
+
+    this.lineAnchor = {
+      row,
+      col: cursor()?.col ?? 0,
+    };
+
     this.selecting = true;
     this.line = true;
+    if (now.end.row !== row) await this.reline(cx, now.end.row);
+  }
+
+  // Redraw V-line's span from its anchor to `row`.
+  private async reline(cx: AsyncContext, row: number): Promise<void> {
+    const anchor = this.lineAnchor;
+    if (!anchor) return;
+    const { at, steps } = lineSpan(anchor, row);
+    await this.apply(cx, [
+      [
+        'terminal.select',
+        {
+          at,
+        },
+      ],
+      ...steps.map((d) => adjustStep(d)),
+    ]);
   }
 
   private async textMotion(cx: AsyncContext, kind: Motion): Promise<void> {
@@ -211,7 +303,10 @@ export class CopyMode {
       this.query = typing.text;
       this.dir = typing.dir;
       this.typing = undefined;
-      this.enqueue((cx) => this.search(cx, this.dir));
+      this.enqueue({
+        job: (cx) => this.search(cx, this.dir),
+      });
+
       return;
     }
 
@@ -223,28 +318,22 @@ export class CopyMode {
     if (e.key_char && !e.modifiers.control && !e.modifiers.platform) typing.text += e.key_char;
   }
 
-  // focused().selection follows a command a moment later: wait until it
-  // changed (or give up: a move at an edge changes nothing).
-  private async sel(
-    cx: AsyncContext,
-    command: string,
-    args: Record<string, unknown>,
-  ): Promise<void> {
+  // The app applies a burst of commands in order and reports the selection
+  // ~10-20ms later: wait until it changed (or give up: a move at an edge
+  // changes nothing), then until it holds still.
+  private async apply(cx: AsyncContext, steps: Step[]): Promise<void> {
+    if (steps.length === 0) return;
     const before = snapshot();
-    run(command, {
-      terminal: this.term,
-      ...args,
-    });
+    for (const [command, args] of steps)
+      run(command, {
+        terminal: this.term,
+        ...args,
+      });
 
-    for (let i = 0; i < 30 && snapshot() === before; i++) await cx.sleep(10);
-    await this.steady(cx);
-  }
-
-  // The selection can report a step at a time: read it once it holds still.
-  private async steady(cx: AsyncContext): Promise<void> {
+    for (let i = 0; i < 20 && snapshot() === before; i++) await cx.sleep(10);
     let last = snapshot();
     for (let i = 0; i < 10; i++) {
-      await cx.sleep(20);
+      await cx.sleep(10);
       const current = snapshot();
       if (current === last) return;
       last = current;
@@ -252,28 +341,52 @@ export class CopyMode {
   }
 
   // Wait (briefly) until the selection's end reads as `target`.
-  private async reached(cx: AsyncContext, target: Cell): Promise<void> {
+  private async reached(cx: AsyncContext, target: Cell): Promise<boolean> {
     const there = (): boolean => {
       const c = cursor();
       return c?.row === target.row && c.col === target.col;
     };
 
     for (let i = 0; i < 30 && !there(); i++) await cx.sleep(10);
+    return there();
   }
 
-  private async adjust(cx: AsyncContext, direction: string, times = 1): Promise<void> {
-    for (let i = 0; i < times; i++) await this.sel(cx, 'terminal.adjust_selection', { direction });
+  private async adjust(cx: AsyncContext, directions: string[]): Promise<void> {
+    await this.apply(
+      cx,
+      directions.map((d) => adjustStep(d)),
+    );
   }
 
   // Without a selection, moving the end also moves the anchor: collapse onto it.
   private async collapse(cx: AsyncContext): Promise<void> {
-    const at = cursor();
-    if (at) await this.sel(cx, 'terminal.select', { at });
+    const s = selection();
+    if (!s || (s.start.row === s.end.row && s.start.col === s.end.col)) return;
+    await this.apply(cx, [
+      [
+        'terminal.select',
+        {
+          at: s.end,
+        },
+      ],
+    ]);
   }
 
-  private async move(cx: AsyncContext, direction: string, times = 1): Promise<void> {
-    await this.adjust(cx, direction, times);
-    if (!this.selecting) await this.collapse(cx);
+  // After the end moved: keep V-line whole, or drag the anchor along.
+  private async follow(cx: AsyncContext): Promise<void> {
+    const at = cursor();
+    if (at && this.line) await this.reline(cx, at.row);
+    else if (!this.selecting) await this.collapse(cx);
+  }
+
+  private async move(cx: AsyncContext, direction: string, times: number): Promise<void> {
+    const before = snapshot();
+    await this.adjust(
+      cx,
+      Array.from({ length: times }, () => direction),
+    );
+
+    if (snapshot() !== before) await this.follow(cx);
   }
 
   // Put the cursor on a cell: jump without a selection, walk the end with one.
@@ -288,14 +401,15 @@ export class CopyMode {
       return;
     }
 
-    let at = cursor();
-    if (!at) return;
-    const dy = target.row - at.row;
-    if (dy) await this.adjust(cx, dy > 0 ? 'down' : 'up', Math.abs(dy));
-    at = cursor() ?? at;
-    const dx = target.col - at.col;
-    if (dx) await this.adjust(cx, dx > 0 ? 'right' : 'left', Math.abs(dx));
-    await this.reached(cx, target);
+    // A second walk from where the first stopped, for a line it wrapped over.
+    for (let i = 0; i < 2; i++) {
+      const at = cursor();
+      if (!at) return;
+      await this.adjust(cx, walk(at, target));
+      if (await this.reached(cx, target)) break;
+    }
+
+    if (this.line) await this.reline(cx, target.row);
   }
 
   // The terminal's history and screen, one string per row, and what to add to
@@ -406,9 +520,11 @@ export class CopyMode {
 
     // A one-cell selection at the program's cursor is copy mode's cursor; its
     // row lines the core's text up with the app's rows (see text()).
-    this.enqueue(async (cx) => {
-      await this.sel(cx, 'terminal.select', {});
-      this.cursorRow = selection()?.start.row;
+    this.enqueue({
+      job: async (cx) => {
+        await this.apply(cx, [['terminal.select', {}]]);
+        this.cursorRow = selection()?.start.row;
+      },
     });
   }
 
@@ -434,12 +550,10 @@ export class CopyMode {
       return;
     }
 
-    const job = this.handler(k);
-    if (job)
-      this.enqueue((cx) => {
-        this.note = '';
-        return job(cx);
-      });
+    const entry = this.handler(k);
+    if (!entry) return;
+    this.note = '';
+    this.enqueue(entry);
   }
 
   body(t: Colors): Element {
