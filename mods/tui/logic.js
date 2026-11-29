@@ -693,3 +693,29 @@ export const tabInsets = (node) => {
     }
     return undefined;
 };
+// ---- Tab bar ----
+export const findNode = (node, id) => node.id === id
+    ? node
+    : (node.children ?? [])
+        .values()
+        .reduce((hit, c) => hit ?? findNode(c, id), undefined);
+// macOS draws its window buttons over the bar's left end: keep this clear.
+export const TRAFFIC_LIGHTS = 78;
+// Where the tabs start: past the sidebar when it shows, never under the
+// window buttons.
+export const barLead = (root, lights) => {
+    const sidebar = root ? findNode(root, 'sidebar') : undefined;
+    const width = sidebar && !sidebar.hidden ? (sidebar.size?.px ?? 0) : 0;
+    return Math.max(width, lights ? TRAFFIC_LIGHTS : 0);
+};
+// tmux's `1 name`, or the number alone for a tab nobody named. A
+// herdr-auto-title name ("1 · <icon> name") loses its own number and icon.
+export const tabLabel = (t) => {
+    const name = t.named
+        ? t.name
+            .replace(/^\s*\d+\s*·\s*/, '')
+            .replace(/^[^\p{L}\p{N}[(~]+/u, '')
+            .trim()
+        : '';
+    return name && name !== String(t.index) ? `${String(t.index)} ${name}` : String(t.index);
+};

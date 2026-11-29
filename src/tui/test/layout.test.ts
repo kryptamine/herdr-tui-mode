@@ -2,26 +2,15 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-import { tabInsets, type LayoutNode } from '../logic.ts';
+import { findNode, tabInsets, type LayoutNode } from '../logic.ts';
 
 const tui = (): LayoutNode =>
   JSON.parse(
     readFileSync(new URL('../../../layouts/tui.json', import.meta.url), 'utf8'),
   ) as LayoutNode;
 
-const find = (
-  n: LayoutNode & {
-    id?: string;
-  },
-  id: string,
-):
-  | (LayoutNode & {
-      id?: string;
-    })
-  | undefined => (n.id === id ? n : (n.children ?? []).map((c) => find(c, id)).find(Boolean));
-
 // The which-key hint spans the terminals: past the sidebar and its divider,
-// above the status bar, short of the files panel only while it is shown.
+// above the status bar.
 test('the tab block sits right of the sidebar and over the status bar', () => {
   assert.deepEqual(tabInsets(tui()), {
     right: 0,
@@ -30,18 +19,16 @@ test('the tab block sits right of the sidebar and over the status bar', () => {
   });
 });
 
-test('a shown panel and a hidden sidebar move the edges', () => {
+test('a hidden sidebar moves the left edge to the window', () => {
   const root = tui();
-  const sidebar = find(root, 'sidebar');
-  const panel = find(root, 'panel');
-  if (!sidebar || !panel) {
-    throw new Error('tui.json lost its sidebar or panel');
+  const sidebar = findNode(root, 'sidebar');
+  if (!sidebar) {
+    throw new Error('tui.json lost its sidebar');
   }
 
   sidebar.hidden = true;
-  panel.hidden = false;
   assert.deepEqual(tabInsets(root), {
-    right: 368,
+    right: 0,
     bottom: 28,
     left: 0,
   });
