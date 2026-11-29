@@ -43,6 +43,7 @@ const layout = (hidden: boolean, px: number): LayoutNode => ({
     },
     {
       type: 'row',
+      divider: { width: 1 },
       children: [
         {
           id: 'sidebar',
@@ -55,9 +56,10 @@ const layout = (hidden: boolean, px: number): LayoutNode => ({
   ],
 });
 
-// The tabs start where the terminals do, and never under the window buttons.
-test('tabs start past the shown sidebar, clear of the window buttons', () => {
-  assert.equal(barLead(layout(false, 268), true), 268);
+// The tabs start where the terminals do, past the divider: the bar's border
+// lands on it, not a pixel left of it. Never under the window buttons.
+test('tabs start past the shown sidebar and its divider, clear of the window buttons', () => {
+  assert.equal(barLead(layout(false, 268), true), 269);
   assert.equal(barLead(layout(true, 268), true), TRAFFIC_LIGHTS);
   assert.equal(barLead(layout(true, 268), false), 0);
   assert.equal(barLead(layout(false, 44), true), TRAFFIC_LIGHTS);
