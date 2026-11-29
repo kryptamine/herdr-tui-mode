@@ -2,8 +2,20 @@
   "place": "none",
   "title": "TUI",
   "focusable": true,
-  "overlay": { "kind": "popup", "at": "bottom", "offset": 12, "width": 760, "height": 250, "frame": "none" },
+  "overlay": {
+    "kind": "popup",
+    "at": "bottom",
+    "offset": 12,
+    "width": 760,
+    "height": 250,
+    "frame": "none"
+  },
   "palette": [
-    { "title": "TUI prefix (ctrl-b)", "command": "mod.open", "args": { "name": "tui" }, "words": "prefix tmux keys" }
+    {
+      "title": "TUI prefix (ctrl-b)",
+      "command": "mod.open",
+      "args": { "name": "tui" },
+      "words": "prefix tmux keys"
+    }
   ]
 }

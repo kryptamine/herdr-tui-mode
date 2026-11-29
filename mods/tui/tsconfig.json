@@ -1,0 +1,12 @@
+{
+  // The mod runs in the app's runtime, not Node: its globals and modules are
+  // the ones types/gpui-kit.d.ts declares, so no lib beyond the language's.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2025"],
+    "types": [],
+    "rootDir": ".",
+    "outDir": "../../dist/tui"
+  },
+  "include": ["*.ts", "../../types/*.d.ts"]
+}

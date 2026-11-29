@@ -1,4 +1,15 @@
-# Written by the Herdr app into mod folders
+node_modules/
+dist/
+*.tsbuildinfo
+.eslintcache
+
+# Copied from the app by scripts/build.ts: the app's own, per app version.
+types/
+
+# Written by the Herdr app into a mod's folder.
 jsconfig.json
 gpui-kit.d.ts
-node_modules/
+
+# Claude Code's own.
+.claude/settings.local.json
+.claude/worktrees/

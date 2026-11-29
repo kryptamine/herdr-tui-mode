@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  worstStatus,
+  topicFromName,
+  spaceTopic,
+  type TopicPane,
+  type TopicSpace,
+} from '../logic.ts';
+
+test('worst status follows the TUI: blocked > working > done > idle', () => {
+  assert.equal(worstStatus(['idle', 'done', 'working']), 'working');
+  assert.equal(worstStatus(['done', 'idle']), 'done');
+  assert.equal(worstStatus(['working', 'blocked']), 'blocked');
+  assert.equal(worstStatus([null, undefined]), undefined);
+});
+
+test('topic from an auto-title name: drops place, icon and repo', () => {
+  assert.equal(
+    topicFromName('3 ·  herdr-tui-mode › Реализация tui-mod-spec.md'),
+    'Реализация tui-mod-spec.md',
+  );
+
+  assert.equal(topicFromName(' Кликабельность services'), 'Кликабельность services');
+  assert.equal(topicFromName('2 ·  nvim › [Scratch]'), '[Scratch]');
+  assert.equal(topicFromName(''), undefined);
+  assert.equal(topicFromName(null), undefined);
+});
+
+const space: TopicSpace = {
+  tabs: [
+    {
+      id: 'a',
+      name: '1 ·  repo',
+      named: true,
+      active: false,
+    },
+    {
+      id: 'b',
+      name: '2 ·  repo › fix login',
+      named: true,
+      active: true,
+    },
+  ],
+};
+
+test('space topic prefers a named agent pane, active tab first', () => {
+  const ps: TopicPane[] = [
+    {
+      tab: 'a',
+      status: 'idle',
+      name: ' old topic',
+    },
+    {
+      tab: 'b',
+      status: 'working',
+      name: ' new topic',
+    },
+  ];
+
+  assert.equal(spaceTopic(space, ps), 'new topic');
+});
+
+test("space topic falls back to the active tab's › name", () => {
+  assert.equal(
+    spaceTopic(space, [
+      {
+        tab: 'b',
+        status: null,
+        name: null,
+      },
+    ]),
+    'fix login',
+  );
+});
+
+test('a shell-only space with a plain tab name has no topic', () => {
+  const plain: TopicSpace = {
+    tabs: [
+      {
+        id: 'c',
+        name: '1 ·  repo',
+        named: true,
+        active: true,
+      },
+    ],
+  };
+
+  assert.equal(spaceTopic(plain, []), undefined);
+});

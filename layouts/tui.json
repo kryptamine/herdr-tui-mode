@@ -182,18 +182,12 @@
     }
   ],
   "background": "canvas",
-  "terminal_padding": [
-    4,
-    6
-  ],
+  "terminal_padding": [4, 6],
   "divider": {
     "width": 1,
     "color": "border"
   },
   "titlebar": "none",
-  "traffic_lights": [
-    12,
-    16
-  ],
+  "traffic_lights": [12, 16],
   "theme": "gruber-darker-renaissance"
 }

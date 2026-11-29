@@ -1,0 +1,10 @@
+{
+  // Tests run in Node on the pure modules alone, which import nothing of the app.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2025"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["*.ts"]
+}
