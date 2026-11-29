@@ -16,18 +16,18 @@ Version 1.0.0, built and checked on herdr-app 0.1.18.
 Top to bottom: one bar across the window, then the sidebar and the work
 column side by side.
 
-- **Tab bar, 36px.** This mod's, on `chrome` over a 1px `border` line, and
+- **Tab bar, 44px.** This mod's, on `chrome` over a 1px `border` line, and
   it drags the window. Over the sidebar it is empty (at least 78px, under
   macOS's window buttons), with the sidebar's 1px `border` carried up to the
-  top. Then the shown space's tabs as 26px chips with 6px corners, 4px
-  apart: the number at 11px bold, then the name at 12.5px (an auto-title's
+  top. Then the shown space's tabs as 32px chips with 8px corners, 6px
+  apart: the number at 12.5px bold, then the name at 14px (an auto-title's
   own `1 · <icon>` is dropped; a tab nobody named shows its number alone),
-  at most 240px. The shown tab sits on `raised` in a 1px `border` frame, its
+  at most 280px. The shown tab sits on `raised` in a 1px `border` frame, its
   number in `accent` and its name bold; the rest have no background, the
   number in `dim` and the name in `muted`, and take `raised` on hover. A tab
-  whose agent is working, blocked or done ends in a 6px dot in that color;
+  whose agent is working, blocked or done ends in a 7px dot in that color;
   on hover a `×` takes the dot's place and closes the tab. A zoomed tab
-  shows a small `zoom` badge. Then a 26px `+` that turns `accent` on hover.
+  shows a small `zoom` badge. Then a 32px `+` that turns `accent` on hover.
   A click shows a tab, a double-click renames it, a drag onto another moves
   it there (the target is framed in `accent`). Settled tabs are left out.
 - **Sidebar, 268px.** The spaces list and the shipped agents list at equal
@@ -121,11 +121,11 @@ column side by side.
   as wide and up to as tall as the window), and a palette entry "TUI prefix
   (ctrl-b)".
 - `layouts/tui.json`: started as a clone of `main` (0.1.18). A column: the
-  `tabs` block (`{mod: "tui", props: {view: "tabs"}}`, 36px, `window_drag`)
+  `tabs` block (`{mod: "tui", props: {view: "tabs"}}`, 44px, `window_drag`)
   over a row of `sidebar` and the work column. The sidebar has no brand bar,
   and its spaces block is `{mod: "tui", props: {view: "spaces"}}`; the work
   column is the `main` block and the status bar, with no files/changes
-  panel. `titlebar: "none"`, `traffic_lights [12, 12]`. Its theme is
+  panel. `titlebar: "none"`, `traffic_lights [14, 16]`. Its theme is
   `gruber-darker-renaissance`, with 1px `border` dividers and
   `terminal_padding [4, 6]`. Shipped mods it uses: `workspace-chrome` (the
   footer), `agents`, `pane`, `workspace-status`, and from keys `picker` and
@@ -182,7 +182,7 @@ column side by side.
 - Each space shows its branch. A repo with an uncommitted file shows `●1`, and
   a running agent spins in its space's row.
 - `ctrl-b w`, then `j`, Enter, shows the next space.
-- The window has one 36px bar on top, with the shown space's tabs in it, and
+- The window has one 44px bar on top, with the shown space's tabs in it, and
   no files or changes panel. Dragging tab 2 onto tab 1 swaps them.
 - With another layout shown, `ctrl-b` in a shell moves the cursor back.
 - `ctrl-b alt-g` opens lazygit over the window; `q` in it closes the dialog.
