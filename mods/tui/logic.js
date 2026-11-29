@@ -708,14 +708,15 @@ export const barLead = (root, lights) => {
     const width = sidebar && !sidebar.hidden ? (sidebar.size?.px ?? 0) : 0;
     return Math.max(width, lights ? TRAFFIC_LIGHTS : 0);
 };
-// tmux's `1 name`, or the number alone for a tab nobody named. A
+// A tab's name beside its number, or none for a tab nobody named. A
 // herdr-auto-title name ("1 · <icon> name") loses its own number and icon.
-export const tabLabel = (t) => {
-    const name = t.named
-        ? t.name
-            .replace(/^\s*\d+\s*·\s*/, '')
-            .replace(/^[^\p{L}\p{N}[(~]+/u, '')
-            .trim()
-        : '';
-    return name && name !== String(t.index) ? `${String(t.index)} ${name}` : String(t.index);
+export const tabTitle = (t) => {
+    if (!t.named) {
+        return undefined;
+    }
+    const name = t.name
+        .replace(/^\s*\d+\s*·\s*/, '')
+        .replace(/^[^\p{L}\p{N}[(~]+/u, '')
+        .trim();
+    return name && name !== String(t.index) ? name : undefined;
 };

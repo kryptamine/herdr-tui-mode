@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { barLead, tabLabel, TRAFFIC_LIGHTS, type LayoutNode } from '../logic.ts';
+import { barLead, tabTitle, TRAFFIC_LIGHTS, type LayoutNode } from '../logic.ts';
 
-const tab = (index: number, name: string, named = true): Parameters<typeof tabLabel>[0] => ({
+const tab = (index: number, name: string, named = true): Parameters<typeof tabTitle>[0] => ({
   index,
   name,
   named,
@@ -11,15 +11,15 @@ const tab = (index: number, name: string, named = true): Parameters<typeof tabLa
 
 // Auto-titled tabs carry their number and icon already: the bar shows each once.
 test('tab label drops an auto-title number and icon', () => {
-  assert.equal(tabLabel(tab(1, '1 · \u{F489} Shell')), '1 Shell');
-  assert.equal(tabLabel(tab(3, '3 · \u{F07C} satretdinov.dev')), '3 satretdinov.dev');
-  assert.equal(tabLabel(tab(2, 'api › tests')), '2 api › tests');
-  assert.equal(tabLabel(tab(4, '~')), '4 ~');
+  assert.equal(tabTitle(tab(1, '1 · \u{F489} Shell')), 'Shell');
+  assert.equal(tabTitle(tab(3, '3 · \u{F07C} satretdinov.dev')), 'satretdinov.dev');
+  assert.equal(tabTitle(tab(2, 'api › tests')), 'api › tests');
+  assert.equal(tabTitle(tab(4, '~')), '~');
 });
 
-test('an unnamed tab is its number', () => {
-  assert.equal(tabLabel(tab(2, '2', false)), '2');
-  assert.equal(tabLabel(tab(2, '2 · \u{F489}')), '2');
+test('an unnamed tab has no title beside its number', () => {
+  assert.equal(tabTitle(tab(2, '2', false)), undefined);
+  assert.equal(tabTitle(tab(2, '2 · \u{F489}')), undefined);
 });
 
 const layout = (hidden: boolean, px: number): LayoutNode => ({
