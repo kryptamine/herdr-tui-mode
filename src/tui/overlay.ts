@@ -104,6 +104,7 @@ const runOnce = (act: Exclude<PrefixAction, CloseAction | ModeAction>): void => 
     }
 
     case 'scrollback': {
+      editScrollback();
       return;
     }
   }
@@ -112,8 +113,6 @@ const runOnce = (act: Exclude<PrefixAction, CloseAction | ModeAction>): void => 
 export class Overlay {
   private mode: Mode = 'prefix';
   private copy: CopyMode | undefined;
-  // prefix+e is reading the scrollback: keys wait for it.
-  private busy = false;
   private handle: FocusHandle | undefined;
 
   private prefix(k: string, cx: Context): void {
@@ -129,17 +128,6 @@ export class Overlay {
       } else {
         this.enterCopy(cx);
       }
-
-      return;
-    }
-
-    // Closing ends this copy's tasks: async work closes when it's done.
-    if ('special' in act && act.special === 'scrollback') {
-      this.busy = true;
-      cx.spawn(async () => {
-        await editScrollback();
-        close();
-      });
 
       return;
     }
@@ -169,10 +157,6 @@ export class Overlay {
   }
 
   press(e: KeyEvent, cx: Context): void {
-    if (this.busy) {
-      return;
-    }
-
     const k = keyName(e);
     if (this.copy) {
       this.copy.key(e, k);
