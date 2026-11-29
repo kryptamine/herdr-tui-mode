@@ -120,8 +120,9 @@ Left to right, the layout is `main`'s with three changes:
 - `ctrl-b` is taken from shells, where it is readline's back-char.
 - The app closes a popup on Esc itself. In copy mode, Esc can't first clear the
   selection; the mod clears it when the popup closes.
-- Prefix keys match the typed character. With a non-Latin input source,
-  letters arrive in that script and close the hint.
+- Prefix keys match the typed character. Russian letters act as the QWERTY
+  key they sit on (`м` is `v`); letters of other non-Latin scripts close the
+  hint.
 - Copy mode reads text through `hc read`, whose history differs from the
   app's. Rows are lined up at the program's cursor on entry, which is assumed
   to be on the last line with text. Wide characters shift columns.

@@ -1,8 +1,30 @@
 // Pure logic of the tui mod: keys to actions, copy-mode motions, sidebar data.
 // It imports nothing, so node:test runs it outside the app.
+// Russian ЙЦУКЕН letters by the QWERTY key they sit on.
+const RU = 'йцукенгшщзхъфывапролджэячсмитьбюё';
+const QWERTY = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+const RU_KEYS = Object.fromEntries(Array.from({ length: RU.length }, (_, i) => [RU.charAt(i), QWERTY.charAt(i)]));
+const SHIFTED = {
+    '[': '{',
+    ']': '}',
+    ';': ':',
+    "'": '"',
+    ',': '<',
+    '.': '>',
+    '`': '~',
+};
+// A Russian letter as the Latin key it was typed on, shifted by its case.
+const latin = (char) => {
+    const lower = char.toLowerCase();
+    const base = RU_KEYS[lower];
+    if (!base || char === lower) {
+        return base;
+    }
+    return SHIFTED[base] ?? base.toUpperCase();
+};
 // One spelling per key press: printable keys by the character they type
 // ("T", "?", "-"), named keys and chords by their keystroke ("escape",
-// "shift-tab", "ctrl-u").
+// "shift-tab", "ctrl-u"). Russian letters act as the QWERTY key they sit on.
 export const keyName = (e) => {
     const m = e.modifiers;
     if (m?.control || m?.alt || m?.platform) {
@@ -11,7 +33,10 @@ export const keyName = (e) => {
     if (e.key.length > 1) {
         return e.keystroke;
     }
-    return e.key_char ?? (m?.shift ? e.key.toUpperCase() : e.key);
+    if (e.key_char) {
+        return latin(e.key_char) ?? e.key_char;
+    }
+    return m?.shift ? e.key.toUpperCase() : e.key;
 };
 const run = (name, args = {}) => ({
     run: [name, args],
