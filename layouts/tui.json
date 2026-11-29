@@ -126,7 +126,7 @@
                   },
                   "radius": 0,
                   "gap": 0,
-                  "lone": true
+                  "lone": false
                 }
               }
             },
