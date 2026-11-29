@@ -2,12 +2,11 @@ node_modules/
 *.tsbuildinfo
 .eslintcache
 
-# Copied from the app by scripts/build.ts: the app's own, per app version.
-types/
-
 # Written by the Herdr app into a mod's folder.
 jsconfig.json
 gpui-kit.d.ts
+# The build's copy of the app's API: committed, so CI compiles against it.
+!types/gpui-kit.d.ts
 
 # Claude Code's own.
 .claude/settings.local.json
