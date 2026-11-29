@@ -32,14 +32,15 @@ import {
 
 import { colors, type Colors } from './colors.ts';
 import { check, parseWhere, where, type Git } from './git.ts';
+import { branchRow, gutter, stateIcon, topicRow } from './sidebar-row.ts';
 import {
   keyName,
   machineKey,
+  spaceLabel,
   spaceTopic,
   unfolded,
   worstStatus,
   type Foldable,
-  type Status,
 } from './logic.ts';
 
 // A repository nobody's terminal touched is still read this often (ms).
@@ -47,13 +48,6 @@ const FALLBACK = 60_000;
 const AT_ONCE = 6;
 // A new space waits this long for its git before it is listed anyway (ms).
 const NEW_SPACE_WAIT = 1500;
-
-const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-const ICON: Record<Exclude<Status, 'working'>, string> = {
-  blocked: '',
-  done: '',
-  idle: '○',
-};
 
 type Placed = Foldable & {
   w: SpaceInfo;
@@ -634,15 +628,16 @@ export class Sidebar {
     const status = worstStatus(ag.filter((a) => ids.has(a.space)).map((a) => a.status));
     const topic = spaceTopic(w, ps);
     const nav = this.cursor === w.id && (this.handle?.is_focused() ?? false);
-    const branch = g?.branch ?? '';
-    return v_flex()
+    const meta = g && branchRow(g, t);
+    return h_flex()
       .relative()
       .id(`tui-space-${w.id}`)
       .flex_none()
+      .items_start()
+      .gap(6)
       .py(3)
       .pl(6)
       .pr(8)
-      .gap(1)
       .border_l_2()
       .border_color(w.active ? t.accent : t.chrome)
       .when(w.active, (el) => el.bg(t.raised))
@@ -680,55 +675,34 @@ export class Sidebar {
           },
         });
       })
+      .child(gutter(n, w.active, status, tree, t))
       .child(
-        h_flex()
-          .h(18)
-          .gap(6)
-          .items_center()
-          .child(number(n, w.active, t))
-          .child(stateIcon(status, t))
-          .when(tree, (el) =>
-            el.child(
-              div()
-                .flex_none()
-                .text_color(t.dim)
-                .child(tree ?? ''),
-            ),
-          )
-          .child(
-            div()
-              .flex_initial()
-              .min_w(40)
-              .truncate()
-              .text_color(w.active ? t.accent : t.foreground)
-              .when(w.active, (el) => el.font_bold())
-              .child(w.name),
-          )
-          .child(
-            div()
-              .flex_1()
-              .min_w(0)
-              .truncate()
-              .text_size(11.5)
-              .text_color(t.muted)
-              .child(branch ? ` ${branch}` : ''),
-          )
-          .when(g, (el) => (g ? el.child(gitStatus(g, t)) : el))
-          .when(g !== null && kids.length > 0, (el) =>
-            el.child(this.foldToggle(w, g?.repo ?? '', kids, t)),
-          ),
+        v_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(1)
+          .child(this.nameLine(w, g, kids, t))
+          .map((el) => (meta ? el.child(meta) : el))
+          .map((el) => (topic ? el.child(topicRow(topic, t)) : el)),
+      );
+  }
+
+  // The name, with the fold toggle of a repository that has worktrees.
+  private nameLine(w: SpaceInfo, g: Git | null, kids: Placed[], t: Colors): Element {
+    return h_flex()
+      .h(22)
+      .items_center()
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .text_color(w.active ? t.accent : t.foreground)
+          .when(w.active, (el) => el.font_bold())
+          .child(spaceLabel(w.name)),
       )
-      .when(topic, (el) =>
-        el.child(
-          div()
-            .pl(tree ? 60 : 40)
-            .h(16)
-            .truncate()
-            .text_size(12)
-            .font_bold()
-            .text_color(t.foreground)
-            .child(topic ?? ''),
-        ),
+      .when(g !== null && kids.length > 0, (el) =>
+        el.child(this.foldToggle(w, g?.repo ?? '', kids, t)),
       );
   }
 
@@ -741,7 +715,7 @@ export class Sidebar {
       .id(`tui-fold-${w.id}`)
       .flex_none()
       .px(3)
-      .text_size(11)
+      .text_size(12)
       .text_color(hidesShown ? t.accent : t.dim)
       .hover((s) => s.text_color(t.accent))
       .on_mouse_down('left', (_e, cx) => {
@@ -763,10 +737,10 @@ export class Sidebar {
     const layout = m === null ? 'ready' : machines().find((x) => x.name === m)?.layout;
     return h_flex()
       .id(`tui-machine-${m ?? 'local'}`)
-      .h(20)
+      .h(22)
       .px(6)
       .items_center()
-      .text_size(11)
+      .text_size(12)
       .gap(6)
       .text_color(t.dim)
       .hover((s) => s.bg(t.hover))
@@ -926,19 +900,17 @@ export class Sidebar {
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .text_size(13)
+      .text_size(14.5)
       .child(
         h_flex()
-          .h(26)
-          .pl(8)
+          .h(28)
+          .pl(16)
           .pr(6)
           .items_center()
           .justify_between()
-          .text_size(11)
+          .text_size(12)
           .text_color(t.dim)
-          .border_b_1()
-          .border_color(t.border)
-          .child(focusedNow ? div().text_color(t.accent).child('SPACES  j/k ⏎ esc') : 'SPACES')
+          .child(focusedNow ? div().text_color(t.accent).child('Spaces  j/k ⏎ esc') : 'Spaces')
           .child(
             div()
               .id('tui-space-new')
@@ -965,54 +937,3 @@ export class Sidebar {
       );
   }
 }
-
-const stateIcon = (status: Status | undefined, t: Colors): Element => {
-  const cell = div()
-    .w(14)
-    .flex_none()
-    .text_color(status ? t[status] : t.dim);
-
-  if (status === 'working') {
-    return cell.frames(SPIN, 90);
-  }
-
-  return cell.child(status ? ICON[status] : '·');
-};
-
-// The space's place in the list, as tmux numbers windows; the shown one inverted.
-const number = (n: number, active: boolean, t: Colors): Element =>
-  div()
-    .w(14)
-    .flex_none()
-    .text_size(11)
-    .text_center()
-    .when(active, (el) => el.bg(t.accent).text_color(t.accent_foreground).font_bold())
-    .when(!active, (el) => el.text_color(t.dim))
-    .child(String(n));
-
-// Ahead, behind and dirty, the ones that aren't zero, in brackets.
-const gitStatus = (g: Git, t: Colors): Element => {
-  const counts = [
-    [g.ahead, '↑', t.done],
-    [g.behind, '↓', t.blocked],
-    [g.dirty, '●', t.working],
-  ] as const;
-
-  const shown = counts.filter(([n]) => n > 0);
-  return h_flex()
-    .flex_none()
-    .gap(4)
-    .text_size(11.5)
-    .when(shown.length > 0, (el) =>
-      el
-        .child(div().text_color(t.dim).child('['))
-        .children(
-          shown.map(([n, sign, color]) =>
-            div()
-              .text_color(color)
-              .child(`${sign}${String(n)}`),
-          ),
-        )
-        .child(div().text_color(t.dim).child(']')),
-    );
-};

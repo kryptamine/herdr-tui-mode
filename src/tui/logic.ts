@@ -1047,3 +1047,6 @@ export const nerdFont = (
     available.find(isNerd)
   );
 };
+
+// The app names a space opened in the home folder `~`, which reads as blank.
+export const spaceLabel = (name: string): string => (name === '~' ? 'home' : name);

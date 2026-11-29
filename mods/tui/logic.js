@@ -744,3 +744,5 @@ export const nerdFont = (preferred, available) => {
         available.find((f) => isNerd(f) && !/mono$/i.test(f)) ??
         available.find(isNerd));
 };
+// The app names a space opened in the home folder `~`, which reads as blank.
+export const spaceLabel = (name) => (name === '~' ? 'home' : name);

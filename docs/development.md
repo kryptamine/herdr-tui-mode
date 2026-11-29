@@ -10,6 +10,7 @@ src/tui/           the mod's source, in TypeScript
   sync.ts          draws copy mode's state as the terminal selection
   actions.ts       prefix keys that are more than one command
   sidebar.ts       spaces sidebar; git.ts reads each space's repository
+  sidebar-row.ts   the stateless parts of a space's row
   logic.ts         pure logic: keymaps, motions, search, topics
   test/            node:test, for logic.ts
 mods/tui/          what the app loads: mod.json and the compiled JS (committed)

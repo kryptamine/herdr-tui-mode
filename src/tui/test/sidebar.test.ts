@@ -7,6 +7,7 @@ import {
   unfolded,
   topicFromName,
   spaceTopic,
+  spaceLabel,
   type TopicPane,
   type TopicSpace,
 } from '../logic.ts';
@@ -122,4 +123,11 @@ test('a folded machine hides all its rows; a folded repo only its worktrees', ()
   assert.deepEqual(ids([], []), ['a', 'a-wt', 'b', 'b-wt']);
   assert.deepEqual(ids(['box'], []), ['a', 'a-wt']);
   assert.deepEqual(ids([machineKey(null)], ['repo-b']), ['b']);
+});
+
+// A lone `~` looked like an empty row.
+test('space label names the home folder', () => {
+  assert.equal(spaceLabel('~'), 'home');
+  assert.equal(spaceLabel('~/src'), '~/src');
+  assert.equal(spaceLabel('eris'), 'eris');
 });
