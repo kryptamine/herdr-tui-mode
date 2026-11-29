@@ -13,6 +13,9 @@ follows the user's language.
 - Comments: [.claude/rules/comments.md](.claude/rules/comments.md).
 - Commits: [.claude/rules/commits.md](.claude/rules/commits.md). No co-author
   trailer.
+- Pull requests: the `pr` skill,
+  [.claude/skills/pr/SKILL.md](.claude/skills/pr/SKILL.md), and
+  `.github/pull_request_template.md`. Changes reach `main` only through one.
 
 ## Working on the mod
 
