@@ -70,14 +70,15 @@ docs=$(do_ space.new --folder "$HOME/work/docs" --focus false)
 shell=$(printf '\xef\x84\xa0') # U+F120, its shell icon
 logs=$(printf '\xef\x80\xad')  # U+F02D
 do_ tab.rename --id "$(json o.tab <<<"$api")" --name "1 · $shell api › retry declined cards" >/dev/null
-# The agents: one at work, one waiting on a person, one done; each tab named
-# as auto-title names it, which gives the sidebar the topic.
+# The agents: one at work, one waiting on a person, one done. auto-title names
+# an agent's tab after its topic alone, with its agent icon: the sidebar's topic.
+robot=$(printf '\xef\x92\xbe') # U+F4BE
 agent() {
-  do_ tab.rename --id "$(json o.tab <<<"$1")" --name "1 · $shell $3" >/dev/null
+  do_ tab.rename --id "$(json o.tab <<<"$1")" --name "1 · $robot $3" >/dev/null
   hc send "$(json o.terminal <<<"$1")" "$repo/demo/agent.sh $2" >/dev/null
 }
-agent "$infra" blocked 'infra › staging db upgrade'
-agent "$docs" 'done' 'docs › broken links'
+agent "$infra" blocked 'staging db upgrade'
+agent "$docs" 'done' 'broken links'
 do_ tab.new --space "$(json o.space <<<"$api")" --folder "$HOME/work/api" --name "2 · $logs api › logs" --focus false >/dev/null
 hc send "$(json o.terminal <<<"$api")" 'clear; cat .test-run.txt' >/dev/null
 # Their toasts would cover the take: it starts once both agents have said
@@ -93,7 +94,7 @@ for _ in $(seq 60); do
   [[ $(herdr-app status | json 'o.overlays.includes("toast")') == false ]] && break
   sleep 0.5
 done
-agent "$web" working 'web › checkout flow'
+agent "$web" working 'checkout flow'
 sleep 2
 
 # One step of the take: ctrl-b, then the keys, with @ms pauses between them.

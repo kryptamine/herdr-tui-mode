@@ -4,7 +4,8 @@
 # Usage: demo/agent.sh <working|blocked|done>
 set -euo pipefail
 
-state() { printf '\e]7501;state=%s\a' "$1"; }
+# It reports itself as Claude Code, so the app draws it as one.
+state() { printf '\e]7501;state=%s:app=claude\a' "$1"; }
 # Seconds between lines: the one at work is slower, to still be typing when
 # the tour reaches it.
 pace=1.2
