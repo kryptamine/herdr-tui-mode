@@ -1,12 +1,12 @@
 // Copy mode: a vim-style cursor kept by the mod, shown as the terminal's
-// selection. Keys change the state at once; SelectionSync draws it.
+// selection. Keys change the state at once; sync.ts draws it.
 import { h_flex, v_flex } from 'gpui-base';
-import { exec, focused, notify, panes, run } from 'herdr';
+import { focused, notify, panes, run, terminalRows } from 'herdr';
 import { div } from 'gpui-kit';
 import { hintLine } from "./hint.js";
 import {} from "./colors.js";
-import { SelectionSync, selectAtCursor } from "./sync.js";
-import { MOVES, find, isMotion, motion, span, step, toggleMode, } from "./logic.js";
+import { select, selectAtCursor, shown } from "./sync.js";
+import { MOVES, colAt, find, indexAt, isMotion, motion, rowText, rowWidth, sameSpan, span, step, toggleMode, } from "./logic.js";
 const HINTS = [
     ['hjkl', 'move'],
     ['w b e  W B E', 'words'],
@@ -25,54 +25,34 @@ const MODE_NAMES = {
     line: '-- V-LINE --',
 };
 const cellText = (c) => `L${String(c.row + 1)}:C${String(c.col + 1)}`;
-const positive = (n) => typeof n === 'number' && n > 0;
-const isRecord = (v) => typeof v === 'object' && v !== null;
-// What `hc <args> --json` prints, or undefined when hc fails or prints no object.
-const hcJson = async (args) => {
-    const r = await exec('hc', [...args, '--json']);
-    if (r.code !== 0) {
-        return undefined;
-    }
-    try {
-        const out = JSON.parse(r.stdout);
-        return isRecord(out) ? out : undefined;
-    }
-    catch {
-        return undefined;
-    }
-};
-// The terminal's size, which the app doesn't give a mod.
-const terminalSize = async (term) => {
-    const info = await hcJson(['get', term]);
-    const cols = info?.cols;
-    const rows = info?.rows;
-    return positive(cols) && positive(rows)
-        ? {
-            cols,
-            rows,
+// Rows a read gives at most.
+const READ_ROWS = 128;
+// Rows either side of the cursor a word or paragraph motion looks at.
+const MOTION_ROWS = 512;
+// Rows `from` up to `to` of the terminal, history and screen, as text.
+const readRows = (term, from, to) => {
+    const out = [];
+    for (let r = from; r < to; r += READ_ROWS) {
+        const read = terminalRows(term, r, Math.min(READ_ROWS, to - r));
+        if (!read || read.rows.length === 0) {
+            break;
         }
-        : undefined;
+        out.push(...read.rows.map((row) => rowText(row.cells)));
+    }
+    return out;
 };
-// Plain `hc read` prints a note under the text when history is incomplete;
-// its JSON keeps the text apart.
-const readText = async (term) => {
-    const out = await hcJson(['read', term, '--lines', '100000']);
-    return typeof out?.text === 'string' ? out.text : undefined;
-};
+const rowCount = (term) => terminalRows(term, 0, 0)?.total ?? 0;
 // How often copy mode looks for its terminal losing focus or closing.
 const WATCH_MS = 100;
 export class CopyMode {
     state;
-    sync;
-    cols = 0;
-    rows = 0;
+    shown;
+    // The task copy mode lives in: actions wait and redraw through it.
+    cx;
     // Set once the terminal is gone: a command to it would raise an error toast.
     gone = false;
     ended = false;
-    // The program's cursor row on entry: it lines the core's text up with the
-    // app's rows (see text()).
-    cursorRow = 0;
-    // Keys act in order; a word motion or a search reads the terminal first.
+    // Keys act in order: one after a `y` waits for the copy.
     chain;
     ready;
     query = '';
@@ -88,30 +68,29 @@ export class CopyMode {
             this.ready = resolve;
         });
     }
-    // The app held the end back (a right past a line's text): the cursor is
-    // where it stopped. A line span's end is always reachable.
-    reconcile(end) {
-        const s = this.state;
-        if (s && s.mode !== 'line') {
-            this.state = {
-                ...s,
-                cursor: end,
-            };
-        }
-    }
-    // The alternate screen has no scroll: then it is the screen alone.
+    // Read live, so a resize is followed. The alternate screen has no scroll:
+    // then the rows are the screen.
     grid() {
+        const rows = rowCount(this.term);
+        const last = terminalRows(this.term, Math.max(0, rows - 1), 1)?.rows[0];
         const scroll = panes().find((p) => p.terminal === this.term)?.scroll;
         return {
-            rows: scroll ? scroll.total : this.rows,
-            cols: this.cols,
-            page: scroll ? scroll.len : this.rows,
+            rows,
+            cols: rowWidth(last?.cells ?? []),
+            page: scroll ? scroll.len : rows,
         };
     }
+    // Once copy mode ends, its task is gone and the selection cleared.
     show() {
-        if (this.state) {
-            this.sync?.want(span(this.state, this.grid()));
+        if (!this.state || this.ended) {
+            return;
         }
+        const target = span(this.state, this.grid());
+        if (!this.shown || !sameSpan(this.shown, target)) {
+            this.shown = target;
+            select(this.term, target);
+        }
+        this.cx?.notify();
     }
     act(action) {
         const previous = this.chain;
@@ -196,7 +175,6 @@ export class CopyMode {
             return;
         }
         this.ended = true;
-        this.sync?.stop();
         if (!this.gone) {
             run('terminal.clear_selection', { terminal: this.term });
         }
@@ -217,7 +195,9 @@ export class CopyMode {
     // Copies what the app shows, so wait for it to catch up with the keys.
     async yank(s) {
         if (s.mode !== 'normal') {
-            await this.sync?.settled();
+            if (this.cx && this.shown) {
+                await shown(this.cx, this.term, this.shown);
+            }
             run('terminal.copy');
             const { start, end } = span(s, this.grid());
             const lines = Math.abs(end.row - start.row) + 1;
@@ -230,15 +210,18 @@ export class CopyMode {
         this.leave();
         return s;
     }
-    async textMotion(s, kind) {
-        return goTo(s, await this.onText(s.cursor, (lines, at) => motion(lines, at, kind)));
+    textMotion(s, kind) {
+        const { row } = s.cursor;
+        const from = Math.max(0, row - MOTION_ROWS);
+        const to = Math.min(rowCount(this.term), row + MOTION_ROWS + 1);
+        return goTo(s, this.onText(s.cursor, from, to, (lines, at) => motion(lines, at, kind)));
     }
-    async search(s, dir) {
+    search(s, dir) {
         const { query } = this;
         if (!query) {
             return s;
         }
-        const hit = await this.onText(s.cursor, (lines, at) => find(lines, at, query, dir));
+        const hit = this.onText(s.cursor, 0, rowCount(this.term), (lines, at) => find(lines, at, query, dir));
         this.note = hit ? '' : `not found: ${query}`;
         return goTo(s, hit);
     }
@@ -262,37 +245,23 @@ export class CopyMode {
             typing.text += e.key_char;
         }
     }
-    // The terminal's history and screen, one string per row, and what to add to
-    // a line's index to get the app's row. See AGENTS.local.md on why rows are
-    // lined up at the cursor; on the alternate screen they match as they are.
-    async text() {
-        const text = await readText(this.term);
-        if (text === undefined) {
-            return {
-                lines: [],
-                offset: 0,
-            };
+    // A motion or search over rows `from` up to `to`, from and to app cells.
+    // A column counts code points in the text, not cells, so it is converted.
+    onText(at, from, to, fn) {
+        const rows = readRows(this.term, from, to);
+        const here = rows[at.row - from];
+        if (!here) {
+            return undefined;
         }
-        const lines = text.split('\n');
-        while (lines.length > 1 && !lines.at(-1)?.trim()) {
-            lines.pop();
-        }
-        const history = panes().find((p) => p.terminal === this.term)?.scroll;
-        return {
-            lines,
-            offset: history ? this.cursorRow - (lines.length - 1) : 0,
-        };
-    }
-    // A motion or search over the text, from and to app cells.
-    async onText(at, fn) {
-        const { lines, offset } = await this.text();
-        const hit = fn(lines, {
-            row: at.row - offset,
-            col: at.col,
+        const hit = fn(rows.map((r) => r.text), {
+            row: at.row - from,
+            col: indexAt(here, at.col),
         });
-        return (hit && {
-            row: hit.row + offset,
-            col: hit.col,
+        const there = hit && rows[hit.row];
+        return (hit &&
+            there && {
+            row: hit.row + from,
+            col: colAt(there, hit.col),
         });
     }
     statusLeft(t) {
@@ -334,35 +303,25 @@ export class CopyMode {
     }
     start(cx) {
         cx.spawn(async (cx) => {
-            const [size, at] = await Promise.all([
-                terminalSize(this.term),
-                selectAtCursor(cx, this.term),
-            ]);
-            if (!size || !at) {
-                console.log('tui copy: no terminal size or cursor', this.term);
+            const at = rowCount(this.term) > 0 ? await selectAtCursor(cx, this.term) : undefined;
+            if (!at) {
+                console.log('tui copy: no terminal view or cursor', this.term);
                 this.leave();
                 return;
             }
-            this.cols = size.cols;
-            this.rows = size.rows;
-            this.cursorRow = at.row;
+            this.cx = cx;
+            this.shown = {
+                start: at,
+                end: at,
+            };
             this.state = {
                 mode: 'normal',
                 anchor: at,
                 cursor: at,
             };
-            const sync = new SelectionSync(this.term, size.cols);
-            this.sync = sync;
-            this.show();
             this.ready?.();
-            cx.spawn(async (cx) => {
-                await this.watch(cx);
-            });
-            await sync.run(cx, () => {
-                cx.notify();
-            }, (actual) => {
-                this.reconcile(actual.end);
-            });
+            cx.notify();
+            await this.watch(cx);
         });
     }
     // The app closes a popup on Esc without asking the mod: leave no selection

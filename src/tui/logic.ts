@@ -549,56 +549,57 @@ export const toggleMode = (s: CopyState, to: 'char' | 'line'): CopyState => {
   };
 };
 
-const repeat = (direction: Direction, times: number): Direction[] =>
-  Array.from({ length: times }, () => direction);
-
-// The adjust steps that walk a selection's end between cells. Rows go first:
-// an up or down keeps the column.
-export const path = (from: Cell, to: Cell, cols: number): Direction[] => {
-  const rows = repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row));
-  if (to.col === from.col) {
-    return rows;
-  }
-
-  if (to.col === 0) {
-    return [...rows, 'line_start'];
-  }
-
-  if (to.col === cols - 1) {
-    return [...rows, 'line_end'];
-  }
-
-  return [...rows, ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col))];
+// A terminal row as the app reads it: a wide cell covers two columns.
+export type RowCell = {
+  text: string;
+  wide: boolean;
 };
 
-// The steps back from where the app took an end past `target`: a down skips
-// a blank row, and a right past a line's text wraps to the next row. A left
-// from a row's start lands on the text's last cell above, vim's `l` limit.
-export const detour = (actual: Cell, target: Cell): Direction[] => {
-  const rows = actual.row - target.row;
-  if (rows <= 0) {
-    return [];
-  }
-
-  if (actual.col === target.col) {
-    return repeat('up', rows);
-  }
-
-  return actual.col < target.col ? ['line_start', ...repeat('up', rows - 1), 'left'] : [];
+// A row's text, trailing blanks dropped, and the column each code point of it
+// starts at; `cols` has one more entry, the column just past the text.
+export type TextRow = {
+  text: string;
+  cols: number[];
 };
 
-// Lines to scroll a view of `len` rows from `offset` so it shows `row`.
-export const scrollBy = (row: number, offset: number, len: number): number => {
-  if (row < offset) {
-    return row - offset;
+export const rowWidth = (cells: readonly RowCell[]): number =>
+  cells.reduce((n, c) => n + (c.wide ? 2 : 1), 0);
+
+export const rowText = (cells: readonly RowCell[]): TextRow => {
+  const chars: string[] = [];
+  const cols: number[] = [];
+  let col = 0;
+  for (const c of cells) {
+    // eslint-disable-next-line @typescript-eslint/no-misused-spread -- a column holds code points, as find() counts them
+    const points = c.text ? [...c.text] : [' '];
+    for (const ch of points) {
+      chars.push(ch);
+      cols.push(col);
+    }
+
+    col += c.wide ? 2 : 1;
   }
 
-  if (row >= offset + len) {
-    return row - (offset + len - 1);
+  let n = chars.length;
+  while (n > 0 && chars[n - 1]?.trim() === '') {
+    n--;
   }
 
-  return 0;
+  return {
+    text: chars.slice(0, n).join(''),
+    cols: [...cols.slice(0, n), cols[n] ?? col],
+  };
 };
+
+// The code point at a column; a column inside a wide cell or past the text
+// takes the next one.
+export const indexAt = (row: TextRow, col: number): number => {
+  const i = row.cols.findIndex((c) => c >= col);
+  return i === -1 ? row.cols.length - 1 : i;
+};
+
+export const colAt = (row: TextRow, index: number): number =>
+  row.cols[Math.min(index, row.cols.length - 1)] ?? 0;
 
 // ---- Copy-mode motions over the terminal's text (rows as strings) ----
 

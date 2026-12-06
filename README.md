@@ -4,7 +4,7 @@
   <p>
     <a href="https://github.com/kryptamine/herdr-tui-mode/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/kryptamine/herdr-tui-mode/ci.yml?branch=main&label=ci&logo=githubactions&logoColor=white&color=efd45b&style=for-the-badge&labelColor=000000" alt="CI"></a>
     <a href="package.json"><img src="https://img.shields.io/github/package-json/v/kryptamine/herdr-tui-mode?label=version&color=efd45b&style=for-the-badge&labelColor=000000" alt="Version"></a>
-    <a href="https://herdr.dev"><img src="https://img.shields.io/badge/herdr--app-0.1.18%2B-efd45b?style=for-the-badge&labelColor=000000" alt="herdr-app 0.1.18+"></a>
+    <a href="https://herdr.dev"><img src="https://img.shields.io/badge/herdr--app-0.1.19%2B-efd45b?style=for-the-badge&labelColor=000000" alt="herdr-app 0.1.19+"></a>
     <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/github/package-json/dependency-version/kryptamine/herdr-tui-mode/dev/typescript?label=typescript&logo=typescript&logoColor=white&color=efd45b&style=for-the-badge&labelColor=000000" alt="TypeScript"></a>
   </p>
   <p>

@@ -9,7 +9,7 @@ theme.
 
 ![TUI mode](preview.png)
 
-Version 1.0.0, built and checked on herdr-app 0.1.18.
+Version 1.0.0, built and checked on herdr-app 0.1.20; needs 0.1.19 or newer.
 
 ## What you see
 
@@ -62,9 +62,14 @@ column side by side.
   click opens the shipped space menu.
 
 - **Work column.** The pane area with no gaps and no radius, and the status
-  bar (28px). No files or changes panel. Panes are framed
+  bar (28px), hidden by default. No files or changes panel. Panes are framed
   only when a tab is split (`lone: false`): 1px `border`, `accent` on the
-  focused one, with the `pane` header.
+  focused one, with the shipped `sheet-pane` header (24px: program, folder,
+  branch) on the program's own background (`program_background`). Panes
+  you're not in fade by the theme's background (`veil`).
+- **Settings › Look**, the layout's options: Fade other panes (Off, Light
+  0.2 by default, Strong 0.4), Pane headers (Always or On hover), and Status
+  row (off by default: the branch is in the pane header and the sidebar).
 - **Overlay.** A frameless popup whose card spans the terminals, from the
   sidebar's edge to the window's, and sits on the
   status bar, as nvim's which-key does. The card is a box-drawing frame, `┌─ MODE ─── help ─┐`, in 1px
@@ -123,8 +128,9 @@ column side by side.
   - Search: `/` and `?` search forward and back, smartcase; `n`/`N` repeat.
   - `q`/Esc leave. Leaving without a copy clears the selection. Copy mode
     also leaves when focus moves to another terminal or its own closes.
-  - `l` stops at a line's text end, as in vim. It works on the alternate
-    screen too (`less`, `vim`), over that screen alone.
+  - It works on the alternate screen too (`less`, `vim`), over that screen
+    alone. Columns count cells, so wide characters (CJK, emoji) don't shift
+    words or search hits.
 
 ## Built from
 
@@ -139,23 +145,24 @@ column side by side.
   over a row of `sidebar` and the work column. The sidebar has no brand bar,
   and its spaces block is `{mod: "tui", props: {view: "spaces"}}`; the work
   column is the `main` block and the status bar, with no files/changes
-  panel. `titlebar: "none"`, `traffic_lights [14, 16]`. Its theme is
+  panel. Root `options` declare the three choices above; their `set`
+  patches `main`'s pane frame and hides `status`. `titlebar: "none"`, `traffic_lights [14, 16]`. Its theme is
   `gruber-darker-renaissance`, with 1px `border` dividers and
   `terminal_padding [4, 6]`. Shipped mods it uses: `workspace-chrome` (the
-  footer), `agents`, `pane`, `workspace-status`, and from keys `picker` and
+  footer), `agents`, `sheet-pane`, `workspace-status`, and from keys `picker` and
   `worktree`.
 - `themes/gruber-darker-renaissance.json`: the theme the layout names.
 - `keys.json`: `"ctrl-b": "mod.open:tui"` in `layout:tui`, so other
   layouts leave ctrl-b to the shell.
 - Herdr calls: `spaces`, `panes`, `agents`, `machines`, `focused`, `layout`,
-  `window`, `fonts`, `settings`, `run`
-  (`tab.*`, `pane.*`, `space.*`, `layout.toggle`, `terminal.select`,
-  `terminal.adjust_selection`, `terminal.copy`, `terminal.clear_selection`,
+  `window`, `fonts`, `settings`, `terminals`, `terminalRows`, `run`
+  (`tab.*`, `pane.*`, `space.*`, `layout.toggle`, `terminal.select` with
+  `at` and `to`, `terminal.copy`, `terminal.clear_selection`,
   `agent.focus`, `agent.select`), `openOverlay`, `closeOverlay`, `notify`,
   `exec`, `hc`, `localStorage` for the folds, and the repo watch the shipped
   `spaces` mod uses.
 - Programs it runs: `git` (status, rev-parse, ahead/behind) in each space's
-  folder; `hc read <terminal> --lines 100000 --json` for copy mode and `prefix+e`;
+  folder; `hc read <terminal> --lines 100000` for `prefix+e`;
   `$EDITOR` (or `vi`) on a temp file from `mktemp`; `hc run --bg --rm` for
   lazygit, btop and yazi when their keys are pressed. It makes no network
   calls and reads no files outside its folder, apart from that temp file.
@@ -171,12 +178,10 @@ column side by side.
 - Prefix keys match the typed character. Russian letters act as the QWERTY
   key they sit on (`м` is `v`); letters of other non-Latin scripts close the
   hint.
-- Copy mode reads text through `hc read`, whose history differs from the
-  app's. Rows are lined up at the program's cursor on entry, which is assumed
-  to be on the last line with text. Wide characters shift columns.
-  A terminal's selection lags each command by a few ms, so the mod waits for
-  it to settle. The app's `adjust_selection` skips blanks: a `down` passes
-  a blank row and a `right` past a line's text wraps, so the mod steps back.
+- Copy mode reads rows with `terminalRows`, 128 at a time: word and
+  paragraph motions look 512 rows either side of the cursor, search reads
+  the whole history. A soft-wrapped line counts as separate rows. A
+  terminal's selection lags a select by ~10-20ms, so `y` waits for it.
 - The app has no store for `$topic`: it exists only as pane names, from
   herdr-auto-title. Without that integration, row 2 is mostly empty.
 - A popup opens only at the top or at a point, 9px in from the window's top
