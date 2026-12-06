@@ -101,10 +101,11 @@
                 "pane": {
                   "header": {
                     "content": {
-                      "mod": "pane"
+                      "mod": "sheet-pane"
                     },
+                    "program_background": true,
                     "reveal": "always",
-                    "height": 22,
+                    "height": 24,
                     "position": "top"
                   },
                   "background": "background",
@@ -142,6 +143,45 @@
       }
     }
   ],
+  "options": {
+    "veil": {
+      "kind": "choice",
+      "label": "Fade other panes",
+      "description": "How much the panes you're not in fade.",
+      "default": "light",
+      "choices": [
+        { "value": "off", "label": "Off" },
+        { "value": "light", "label": "Light" },
+        { "value": "strong", "label": "Strong" }
+      ],
+      "set": {
+        "light": { "main": { "content": { "pane": { "veil": 0.2 } } } },
+        "strong": { "main": { "content": { "pane": { "veil": 0.4 } } } }
+      }
+    },
+    "pane_headers": {
+      "kind": "choice",
+      "label": "Pane headers",
+      "description": "Always shown, or only while the pointer is on the pane.",
+      "default": "always",
+      "choices": [
+        { "value": "always", "label": "Always" },
+        { "value": "hover", "label": "On hover" }
+      ],
+      "set": {
+        "hover": { "main": { "content": { "pane": { "header": { "reveal": "hover" } } } } }
+      }
+    },
+    "status_row": {
+      "kind": "switch",
+      "label": "Status row",
+      "description": "Machine, branch and agent count under the panes.",
+      "default": false,
+      "set": {
+        "off": { "status": { "hidden": true } }
+      }
+    }
+  },
   "resizable": false,
   "background": "canvas",
   "terminal_padding": [4, 6],

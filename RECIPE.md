@@ -9,7 +9,7 @@ theme.
 
 ![TUI mode](preview.png)
 
-Version 1.0.0, built and checked on herdr-app 0.1.18.
+Version 1.0.0, built and checked on herdr-app 0.1.20; needs 0.1.19 or newer.
 
 ## What you see
 
@@ -62,9 +62,14 @@ column side by side.
   click opens the shipped space menu.
 
 - **Work column.** The pane area with no gaps and no radius, and the status
-  bar (28px). No files or changes panel. Panes are framed
+  bar (28px), hidden by default. No files or changes panel. Panes are framed
   only when a tab is split (`lone: false`): 1px `border`, `accent` on the
-  focused one, with the `pane` header.
+  focused one, with the shipped `sheet-pane` header (24px: program, folder,
+  branch) on the program's own background (`program_background`). Panes
+  you're not in fade by the theme's background (`veil`).
+- **Settings › Look**, the layout's options: Fade other panes (Off, Light
+  0.2 by default, Strong 0.4), Pane headers (Always or On hover), and Status
+  row (off by default: the branch is in the pane header and the sidebar).
 - **Overlay.** A frameless popup whose card spans the terminals, from the
   sidebar's edge to the window's, and sits on the
   status bar, as nvim's which-key does. The card is a box-drawing frame, `┌─ MODE ─── help ─┐`, in 1px
@@ -139,10 +144,11 @@ column side by side.
   over a row of `sidebar` and the work column. The sidebar has no brand bar,
   and its spaces block is `{mod: "tui", props: {view: "spaces"}}`; the work
   column is the `main` block and the status bar, with no files/changes
-  panel. `titlebar: "none"`, `traffic_lights [14, 16]`. Its theme is
+  panel. Root `options` declare the three choices above; their `set`
+  patches `main`'s pane frame and hides `status`. `titlebar: "none"`, `traffic_lights [14, 16]`. Its theme is
   `gruber-darker-renaissance`, with 1px `border` dividers and
   `terminal_padding [4, 6]`. Shipped mods it uses: `workspace-chrome` (the
-  footer), `agents`, `pane`, `workspace-status`, and from keys `picker` and
+  footer), `agents`, `sheet-pane`, `workspace-status`, and from keys `picker` and
   `worktree`.
 - `themes/gruber-darker-renaissance.json`: the theme the layout names.
 - `keys.json`: `"ctrl-b": "mod.open:tui"` in `layout:tui`, so other
