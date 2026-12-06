@@ -418,45 +418,36 @@ export const toggleMode = (s, to) => {
         cursor: s.cursor,
     };
 };
-const repeat = (direction, times) => Array.from({ length: times }, () => direction);
-// The adjust steps that walk a selection's end between cells. Rows go first:
-// an up or down keeps the column.
-export const path = (from, to, cols) => {
-    const rows = repeat(to.row > from.row ? 'down' : 'up', Math.abs(to.row - from.row));
-    if (to.col === from.col) {
-        return rows;
+export const rowWidth = (cells) => cells.reduce((n, c) => n + (c.wide ? 2 : 1), 0);
+export const rowText = (cells) => {
+    const chars = [];
+    const cols = [];
+    let col = 0;
+    for (const c of cells) {
+        // eslint-disable-next-line @typescript-eslint/no-misused-spread -- a column holds code points, as find() counts them
+        const points = c.text ? [...c.text] : [' '];
+        for (const ch of points) {
+            chars.push(ch);
+            cols.push(col);
+        }
+        col += c.wide ? 2 : 1;
     }
-    if (to.col === 0) {
-        return [...rows, 'line_start'];
+    let n = chars.length;
+    while (n > 0 && chars[n - 1]?.trim() === '') {
+        n--;
     }
-    if (to.col === cols - 1) {
-        return [...rows, 'line_end'];
-    }
-    return [...rows, ...repeat(to.col > from.col ? 'right' : 'left', Math.abs(to.col - from.col))];
+    return {
+        text: chars.slice(0, n).join(''),
+        cols: [...cols.slice(0, n), cols[n] ?? col],
+    };
 };
-// The steps back from where the app took an end past `target`: a down skips
-// a blank row, and a right past a line's text wraps to the next row. A left
-// from a row's start lands on the text's last cell above, vim's `l` limit.
-export const detour = (actual, target) => {
-    const rows = actual.row - target.row;
-    if (rows <= 0) {
-        return [];
-    }
-    if (actual.col === target.col) {
-        return repeat('up', rows);
-    }
-    return actual.col < target.col ? ['line_start', ...repeat('up', rows - 1), 'left'] : [];
+// The code point at a column; a column inside a wide cell or past the text
+// takes the next one.
+export const indexAt = (row, col) => {
+    const i = row.cols.findIndex((c) => c >= col);
+    return i === -1 ? row.cols.length - 1 : i;
 };
-// Lines to scroll a view of `len` rows from `offset` so it shows `row`.
-export const scrollBy = (row, offset, len) => {
-    if (row < offset) {
-        return row - offset;
-    }
-    if (row >= offset + len) {
-        return row - (offset + len - 1);
-    }
-    return 0;
-};
+export const colAt = (row, index) => row.cols[Math.min(index, row.cols.length - 1)] ?? 0;
 const MOTIONS = new Set(['w', 'b', 'e', 'W', 'B', 'E', '{', '}']);
 export const isMotion = (k) => MOTIONS.has(k);
 // 0: blank (line ends count as blank), 1: word chars, 2: punctuation.

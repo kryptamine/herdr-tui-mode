@@ -2,14 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  detour,
-  path,
-  scrollBy,
+  colAt,
+  indexAt,
+  rowText,
+  rowWidth,
   span,
   step,
   toggleMode,
   type Cell,
   type CopyState,
+  type RowCell,
 } from '../logic.ts';
 
 const at = (row: number, col: number): Cell => ({
@@ -89,39 +91,55 @@ test('v and V start at the cursor, switch keeping the anchor, and leave', () => 
   assert.equal(toggleMode(moved, 'char').mode, 'normal');
 });
 
-// Rows first: a right past a short line's text would be held back.
-test('path walks rows, then columns', () => {
-  assert.deepEqual(path(at(5, 2), at(3, 4), 20), ['up', 'up', 'right', 'right']);
-  assert.deepEqual(path(at(1, 4), at(2, 1), 20), ['down', 'left', 'left', 'left']);
-  assert.deepEqual(path(at(2, 2), at(2, 2), 20), []);
+const cells = (...texts: string[]): RowCell[] =>
+  texts.map((text) => ({
+    text,
+    wide: false,
+  }));
+
+test('rowText drops trailing blanks and ends one column past the text', () => {
+  const row = rowText(cells('a', '', 'b', '', ''));
+  assert.equal(row.text, 'a b');
+  assert.deepEqual(row.cols, [0, 1, 2, 3]);
 });
 
-test('path reaches a line edge in one step', () => {
-  assert.deepEqual(path(at(1, 4), at(2, 19), 20), ['down', 'line_end']);
-  assert.deepEqual(path(at(1, 4), at(1, 0), 20), ['line_start']);
+// A wide cell covers two columns with no spacer cell, so a column after it
+// is not its code point's index.
+test('rowText puts what follows a wide cell two columns on', () => {
+  const row = rowText([
+    {
+      text: '日',
+      wide: true,
+    },
+    ...cells('x'),
+  ]);
+
+  assert.equal(row.text, '日x');
+  assert.deepEqual(row.cols, [0, 2, 3]);
+  assert.equal(
+    rowWidth([
+      {
+        text: '日',
+        wide: true,
+      },
+      ...cells('x'),
+    ]),
+    3,
+  );
 });
 
-// A down onto a blank row lands a row further; up keeps the column.
-test('detour climbs back from a skipped blank row', () => {
-  assert.deepEqual(detour(at(2, 5), at(1, 5)), ['up']);
-  assert.deepEqual(detour(at(4, 110), at(2, 110)), ['up', 'up']);
-});
+test('indexAt and colAt convert between columns and code points', () => {
+  const row = rowText([
+    {
+      text: '日',
+      wide: true,
+    },
+    ...cells('x'),
+  ]);
 
-// A right past `short` wraps to the next row; a left from its start stops on
-// the `t`, so the end stays on its line as vim's `l` does.
-test('detour returns a wrapped right to the text end above', () => {
-  assert.deepEqual(detour(at(3, 3), at(2, 8)), ['line_start', 'left']);
-  assert.deepEqual(detour(at(4, 1), at(2, 8)), ['line_start', 'up', 'left']);
-});
-
-test('detour leaves an end that reached or stopped short of its row', () => {
-  assert.deepEqual(detour(at(2, 4), at(2, 8)), []);
-  assert.deepEqual(detour(at(2, 8), at(2, 8)), []);
-  assert.deepEqual(detour(at(1, 0), at(2, 0)), []);
-});
-
-test('scrollBy brings a row into view, and leaves a shown one', () => {
-  assert.equal(scrollBy(5, 10, 20), -5);
-  assert.equal(scrollBy(35, 10, 20), 6);
-  assert.equal(scrollBy(15, 10, 20), 0);
+  assert.equal(indexAt(row, 2), 1);
+  assert.equal(indexAt(row, 1), 1);
+  assert.equal(indexAt(row, 9), 2);
+  assert.equal(colAt(row, 1), 2);
+  assert.equal(colAt(row, 9), 3);
 });
